@@ -1,14 +1,16 @@
-# Custom:
-^svn/
-^dist/
-^t\.pl$
+# Avoid archives of this distribution
+\bNumber-WithError-[\d\.\_]+
+\bt\.pl$
+\bMYMETA\..*$
 
-# Default section:
 # Avoid version control files.
 \bRCS\b
 \bCVS\b
 ,v$
 \B\.svn\b
+\B\.cvsignore$
+\B\.gitignore$
+\B\.git
 
 # Avoid Makemaker generated and utility files.
 \bMakefile$
@@ -20,7 +22,11 @@
 
 # Avoid Module::Build generated and utility files.
 \bBuild$
+\bBuild.bat$
 \b_build
+
+# Avoid Devel::Cover generated files
+\bcover_db
 
 # Avoid temp and backup files.
 ~$
@@ -28,4 +34,17 @@
 \.old$
 \.bak$
 \#$
-\b\.#
+\.#
+\.rej$
+\..*\.sw[po]$
+\.o$
+\.bs$
+
+# Avoid OS-specific files/dirs
+#   Mac OSX metadata
+\B\.DS_Store
+#   Mac OSX SMB mount metadata files
+\B\._
+^cpanfile$
+$\.github/
+^author_scripts/
