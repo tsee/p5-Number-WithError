@@ -3,7 +3,7 @@ package Number::WithError;
 use 5.006;
 use strict;
 use warnings;
-use prefork 'Math::BigFloat';
+use Math::BigFloat;
 
 our $VERSION = '1.01';
 
@@ -330,11 +330,6 @@ This is an alternative constructor for C<Number::WithError>
 objects. It works exactly like C<new> except that it makes all
 internal numbers instances of C<Math::BigFloat> for high precision
 calculations.
-
-The module does not load C<Math::BigFloat> at compile time to avoid
-loading a big module that isn't needed all the time. Instead, this
-module makes use of the L<prefork> pragma and loads C<Math::BigFloat>
-when needed at run-time.
 
 =cut
 
@@ -1578,8 +1573,6 @@ You may use L<Math::BigFloat> with this module. Also, it should be possible to
 use L<Math::Symbolic> to calculate larger formulas. Just assign a
 C<Number::WithError> object to the C<Math::Symbolic> variables and it should
 work.
-
-You also possibly want to have a look at the L<prefork> pragma.
 
 The test suite is implemented using the L<Test::LectroTest> module. In order to
 keep the total test time in reasonable bounds, the default number of test attempts

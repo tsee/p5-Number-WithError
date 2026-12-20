@@ -2,7 +2,6 @@ use inc::Module::Install;
 
 name           'Number-WithError';
 all_from       'lib/Number/WithError.pm';
-requires       'prefork'                 => '1.00';
 requires       'Math::BigFloat'          => '1.40';
 
 test_requires 'Test::More'              => '0.47';
