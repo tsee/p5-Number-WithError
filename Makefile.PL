@@ -28,11 +28,11 @@ WriteMakefile(
         resources   => {
             repository => {
                 type => 'git',
-                url  => 'https://github.com/tsee/Number-WithError.git',
-                web  => 'https://github.com/tsee/Number-WithError',
+                url  => 'https://github.com/tsee/p5-Number-WithError.git',
+                web  => 'https://github.com/tsee/p5-Number-WithError',
             },
             bugtracker => {
-                web => 'https://github.com/tsee/Number-WithError/issues',
+                web => 'https://github.com/tsee/p5-Number-WithError/issues',
             },
         },
     },
