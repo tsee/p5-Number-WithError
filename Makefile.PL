@@ -1,10 +1,43 @@
-use inc::Module::Install;
+use 5.008;
+use strict;
+use warnings;
+use ExtUtils::MakeMaker;
 
-name           'Number-WithError';
-all_from       'lib/Number/WithError.pm';
-requires       'Math::BigFloat'          => '1.40';
+WriteMakefile(
+    NAME             => 'Number::WithError',
+    AUTHOR           => 'Steffen Mueller <github@steffen-mueller.net>',
+    VERSION_FROM     => 'lib/Number/WithError.pm',
+    ABSTRACT_FROM    => 'lib/Number/WithError.pm',
+    LICENSE          => 'perl_5',
+    MIN_PERL_VERSION => '5.008',
 
-test_requires 'Test::More'              => '0.47';
-test_requires 'Test::LectroTest'        => '0';
+    CONFIGURE_REQUIRES => {
+        'ExtUtils::MakeMaker' => '6.64',
+    },
 
-WriteAll();
+    TEST_REQUIRES => {
+        'Test::More'       => '0.88',
+        'Test::LectroTest' => '0',
+    },
+
+    PREREQ_PM => {
+    },
+
+    META_MERGE => {
+        'meta-spec' => { version => 2 },
+        resources   => {
+            repository => {
+                type => 'git',
+                url  => 'https://github.com/tsee/Number-WithError.git',
+                web  => 'https://github.com/tsee/Number-WithError',
+            },
+            bugtracker => {
+                web => 'https://github.com/tsee/Number-WithError/issues',
+            },
+        },
+    },
+
+    dist  => { COMPRESS => 'gzip -9f', SUFFIX => 'gz' },
+    clean => { FILES => 'Number-WithError-*' },
+);
+
