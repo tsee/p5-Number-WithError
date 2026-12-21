@@ -16,7 +16,7 @@ BEGIN {
 	}
 }
 
-use Test::More tests => 132;
+use Test::More 0.88;
 
 
 #####################################################################
@@ -68,3 +68,26 @@ foreach my $n (@n) {
 	ok($f eq $n->[2]);
 	ok($s == $n->[3]);
 }
+
+# Edge cases: round(), error(), very large/small exponents, negative zero, zero-error numbers
+{
+    my $no_err = Number::WithError->new(42);
+    is( $no_err->round(), '42', 'round() with no errors' );
+    is_deeply( $no_err->error(), [], 'error() with no errors' );
+
+    my $neg_zero = Number::WithError->new(-0.0001, 0.1);
+    is( $neg_zero->number(), '0e-2', 'small negative rounded to 0 at -2' );
+
+    my $big_exp = Number::WithError->new(1.2346e20, 0.01e20);
+    is( $big_exp->number(), '1.235e+20', 'large exponent 1e20 rounding' );
+    is( $big_exp->round(),  '1.235e+20 +/- 1.0e+18', 'large exponent 1e20 round()' );
+
+    my $small_exp = Number::WithError->new(1.2346e-20, 0.01e-20);
+    is( $small_exp->number(), '1.235e-20', 'small exponent 1e-20 rounding' );
+    is( $small_exp->round(),  '1.235e-20 +/- 1.0e-22', 'small exponent 1e-20 round()' );
+
+    my $asym = Number::WithError->new(1.2345, [0.02, 0.03]);
+    is_deeply( $asym->error(), [['2.0e-02', '3.0e-02']], 'error() formats asymmetric errors' );
+}
+
+done_testing();

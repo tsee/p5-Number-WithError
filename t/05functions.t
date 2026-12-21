@@ -217,6 +217,20 @@ for my $trial (1 .. 30) {
     isa_ok($ba->{num}, 'Math::BigFloat', 'big abs num');
     ok( numeq($ba->{num}, 3.5, 0), 'big abs value' );
     ok( numeq($ba->{errors}[0], 0.25, 0), 'big abs err' );
+
+    my $bm = witherror_big('1.2', ['0.05', '0.1'], '0.02');
+    check_unary($bm->sin(), sin(1.2), $bm, $err_sin, 0, 'big asym+multi sin()');
+    check_unary($bm->cos(), cos(1.2), $bm, $err_cos, 0, 'big asym+multi cos()');
+}
+
+# 7. Chained function expressions
+{
+    my $x = witherror(0.5, 0.02);
+    my $s = sin($x);
+    my $c = cos($x);
+    my $sum_sq = $s * $s + $c * $c;
+    isa_ok($sum_sq, 'Number::WithError', 'sin^2 + cos^2');
+    ok( numeq($sum_sq->{num}, 1, 0), 'sin^2 + cos^2 == 1' );
 }
 
 done_testing();

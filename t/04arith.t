@@ -332,6 +332,42 @@ for my $trial (1 .. 30) {
     ok( numeq($pow->{num}, 8, 1), 'big ** value' );
     my $exp_pow_e = sqrt((12*0.4)**2 + (log(2)*8*0.1)**2);
     ok( numeq($pow->{errors}[0], $exp_pow_e, 1), 'big ** err' );
+
+    my $ba1 = witherror_big('10', ['0.2', '0.4'], '0.1');
+    my $ba2 = witherror_big('5',  '0.3', ['0.2', '0.5']);
+    my $bsum = $ba1 + $ba2;
+    isa_ok($bsum->{num}, 'Math::BigFloat', 'big asym+multi num');
+    is( scalar(@{$bsum->{errors}}), 2, 'big asym+multi error count' );
+    ok( numeq($bsum->{errors}[0][0], sqrt(0.2**2 + 0.3**2), 0), 'big asym+multi err[0][0]' );
+    ok( numeq($bsum->{errors}[0][1], sqrt(0.4**2 + 0.3**2), 0), 'big asym+multi err[0][1]' );
+    ok( numeq($bsum->{errors}[1][0], sqrt(0.1**2 + 0.2**2), 0), 'big asym+multi err[1][0]' );
+    ok( numeq($bsum->{errors}[1][1], sqrt(0.1**2 + 0.5**2), 0), 'big asym+multi err[1][1]' );
+}
+
+# 8. Identity, negative operands, and chained expressions
+{
+    my $a = witherror(4, 0.3);
+    my $b = witherror(2, 0.4);
+    my $c = witherror(3, 0.1);
+    my $d = witherror(6, 0.2);
+    my $e = witherror(2, 0.1);
+
+    check_result(0 + $a,  4, witherror(0), $a, $err_add, 0, 'identity 0 + a');
+    check_result(1 * $a,  4, witherror(1), $a, $err_mul, 0, 'identity 1 * a');
+    check_result($a / 1,  4, $a, witherror(1), $err_div, 0, 'identity a / 1');
+    check_result($a ** 1, 4, $a, witherror(1), $err_pow, 1, 'identity a ** 1');
+    check_result($a ** 0, 1, $a, witherror(0), $err_pow, 1, 'identity a ** 0');
+
+    my $neg1 = witherror(-4, 0.2);
+    my $neg2 = witherror(-2, 0.1);
+    check_result($neg1 * $neg2, 8, $neg1, $neg2, $err_mul, 0, 'neg * neg');
+    check_result($neg1 / $neg2, 2, $neg1, $neg2, $err_div, 0, 'neg / neg');
+
+    my $chain = ($a + $b) * $c - $d / $e;
+    isa_ok($chain, 'Number::WithError', 'chained expression');
+    ok( numeq($chain->{num}, (4 + 2) * 3 - 6 / 2, 0), 'chained expression value' );
+    my $exp_err = sqrt( ((0.3**2 + 0.4**2)*3**2 + (6*0.1)**2) + ((0.2/2)**2 + (6*0.1/4)**2) );
+    ok( numeq($chain->{errors}[0], $exp_err, 0), 'chained expression error' );
 }
 
 done_testing();
