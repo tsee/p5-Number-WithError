@@ -19,6 +19,8 @@ Revision history for Perl extension Number::WithError.
   - Skip zero/undef/Inf/NaN errors in significant_digit(), fix carry-over
     digit loss in round_a_number(), use native Math::BigFloat rounding, and
     fix bool overloading for zero values with errors.
+  - Fix full_cmp() asymmetric-vs-symmetric comparison to use the upper bound
+    consistently and preserve antisymmetry.
 
 1.02  Sun Dec 20 2026
   - Drop unnecessary legacy dependencies.

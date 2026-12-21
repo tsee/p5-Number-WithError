@@ -111,6 +111,20 @@ use Number::WithError qw(:all);
     is( 'invalid' cmp $a1, undef, 'invalid cmp obj -> undef' );
     is( $a1 <=> 'invalid', undef, 'obj <=> invalid -> undef' );
     is( $a1 cmp 'invalid', undef, 'obj cmp invalid -> undef' );
+
+    # Regression: asymmetric vs symmetric comparison is consistent and antisymmetric
+    my $asym_tie = witherror(5, [0.2, 0.1]);
+    my $sym_tie  = witherror(5, 0.2);
+    is( $asym_tie cmp $sym_tie,  1, 'asym(0.2,0.1) cmp sym(0.2) == 1' );
+    is( $sym_tie  cmp $asym_tie, -1, 'sym(0.2) cmp asym(0.2,0.1) == -1' );
+
+    my $asym_lt = witherror(5, [0.1, 0.3]);
+    is( $asym_lt cmp $sym_tie,  -1, 'asym(0.1,0.3) cmp sym(0.2) == -1' );
+    is( $sym_tie cmp $asym_lt,   1, 'sym(0.2) cmp asym(0.1,0.3) == 1' );
+
+    my $asym_gt = witherror(5, [0.3, 0.1]);
+    is( $asym_gt cmp $sym_tie,   1, 'asym(0.3,0.1) cmp sym(0.2) == 1' );
+    is( $sym_tie cmp $asym_gt,  -1, 'sym(0.2) cmp asym(0.3,0.1) == -1' );
 }
 
 done_testing();

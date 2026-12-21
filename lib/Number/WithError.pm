@@ -1523,7 +1523,7 @@ sub full_cmp {
     # else
 
     if (ref($e1) eq 'ARRAY') {
-      if (not ref($e2) eq 'ARRAY') {
+      if (ref($e2) ne 'ARRAY') {
         my $res = _full_cmp_err($e1->[0], $sig1, $e2, $sig2);
         return $res if $res;
         return 1;
@@ -1537,9 +1537,9 @@ sub full_cmp {
       }
     }
     elsif (ref($e2) eq 'ARRAY') {
-      my $res = _full_cmp_err($e1, $sig1, $e2->[1], $sig2);
+      my $res = _full_cmp_err($e1, $sig1, $e2->[0], $sig2);
       return $res if $res;
-      return 1;
+      return -1;
     }
     else {
       my $res = _full_cmp_err($e1, $sig1, $e2, $sig2);
