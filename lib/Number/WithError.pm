@@ -6,7 +6,7 @@ use warnings;
 use Math::BigFloat;
 use Scalar::Util ();
 
-our $VERSION = '1.02';
+our $VERSION = '1.10';
 
 use base 'Exporter';
 our @EXPORT_OK = qw(
