@@ -27,11 +27,6 @@ our $CFloatCapture = qr/([+-]?)(?=\d|\.\d)(\d*)(\.\d*)?([Ee][+-]?\d+)?/;
 #my_tan = tan(arg0)
 sub _my_tan { return CORE::sin($_[0]) / CORE::cos($_[0]) }
 
-sub _ARRAY ($)
-{
-    return (ref $_[0] eq 'ARRAY' and @{$_[0]}) ? $_[0] : undef;
-}
-
 sub _ARRAY0 ($)
 {
     return ref $_[0] eq 'ARRAY' ? $_[0] : undef;
@@ -270,6 +265,9 @@ sub new {
   return undef if not defined $num;
 
   if (not @_) {
+    if (_INSTANCE($num, 'Math::BigFloat')) {
+      return bless { num => $num->copy(), errors => [] } => $class;
+    }
     return _parse_string($num, $class);
   }
 
@@ -283,8 +281,11 @@ sub new {
 
   while (@_) {
     my $err = shift;
-    if (_ARRAY($err)) {
-      if (@$err == 1) {
+    if (_ARRAY0($err)) {
+      if (@$err == 0) {
+        push @$errors, 0;
+      }
+      elsif (@$err == 1) {
         push @$errors, CORE::abs($err->[0] || 0);
       }
       else {
@@ -305,23 +306,24 @@ sub _parse_string {
   my $str = shift;
   my $class = shift;
 
-  return undef unless $str =~ /\G\s*($CFloat)/cgo;
+  return undef unless $str =~ /\G\s*($CFloat)/cg;
   my $num = $1;
   my $err = [];
   while (1) {
-    if ($str =~ /\G \s* \+ \s* \/ \s* \- \s* ($CFloat)/cgxo) {
+    if ($str =~ /\G \s* \+ \s* \/ \s* \- \s* ($CFloat)/cgx) {
       push @$err, CORE::abs($1);
     }
-    elsif ($str =~ / \G \s* \+ \s* ($CFloat) \s* \- \s* ($CFloat)/cgxo) {
-      push @$err,  [CORE::abs($1), CORE::abs($2)];
+    elsif ($str =~ /\G \s* \+ \s* ($CFloat) \s* \- \s* ($CFloat)/cgx) {
+      push @$err, [CORE::abs($1), CORE::abs($2)];
     }
-    elsif ($str =~ /\G \s* \- \s* ($CFloat) \s* \+ \s* ($CFloat)/cgxo) {
-      push @$err,  [CORE::abs($2), CORE::abs($1)];
+    elsif ($str =~ /\G \s* \- \s* ($CFloat) \s* \+ \s* ($CFloat)/cgx) {
+      push @$err, [CORE::abs($2), CORE::abs($1)];
     }
     else {
       last;
     }
   }
+  return undef unless $str =~ /\G\s*\z/cg;
   return bless { num => $num, errors => $err } => $class;
 }
 

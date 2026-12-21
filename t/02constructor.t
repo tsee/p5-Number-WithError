@@ -236,6 +236,22 @@ test_construction_method(
     isa_ok( $nb->{errors}[0], 'Math::BigFloat', 'new_big with BigFloat err' );
     is( $nb->{num}->bstr(), '3.14', 'new_big BigFloat num value' );
     is( $nb->{errors}[0]->bstr(), '0.01', 'new_big BigFloat err value' );
+
+    # Regression: empty arrayref error, single-arg Math::BigFloat, trailing garbage
+    my $empty_err = Number::WithError->new(5, []);
+    is( ref($empty_err->{errors}[0]), '', 'empty arrayref error normalized to scalar' );
+    is( $empty_err->{errors}[0], 0, 'empty arrayref error is 0' );
+
+    my $hi = Math::BigFloat->new('1.2345678901234567890123456789');
+    my $single_bf = Number::WithError->new($hi);
+    isa_ok( $single_bf->{num}, 'Math::BigFloat', 'new(BigFloat) preserves Math::BigFloat' );
+    is( $single_bf->{num}->bstr(), '1.2345678901234567890123456789', 'new(BigFloat) preserves full precision' );
+    $hi->badd(10);
+    is( $single_bf->{num}->bstr(), '1.2345678901234567890123456789', 'new(BigFloat) clones input BigFloat' );
+
+    ok( !defined(Number::WithError->new('5 +/- 0.1 garbage')), 'trailing garbage returns undef' );
+    ok( !defined(Number::WithError->new('5 + 0.1')),         'incomplete asymmetric error returns undef' );
+    ok( !defined(Number::WithError->new('5 +/-')),           'dangling +/- returns undef' );
 }
 
 done_testing();

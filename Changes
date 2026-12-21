@@ -13,6 +13,9 @@ Revision history for Perl extension Number::WithError.
     arguments, and return undef cleanly on invalid operands.
   - Add cross-platform GitHub Actions CI workflow (Linux, macOS, Windows,
     ithreads, 32-bit, and -Duselongdouble).
+  - Fix constructor bugs: normalize empty arrayref errors to 0, preserve
+    single-arg Math::BigFloat objects, and reject trailing garbage in
+    _parse_string().
 
 1.02  Sun Dec 20 2026
   - Drop unnecessary legacy dependencies.
