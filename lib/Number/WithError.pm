@@ -1575,13 +1575,6 @@ use L<Math::Symbolic> to calculate larger formulas. Just assign a
 C<Number::WithError> object to the C<Math::Symbolic> variables and it should
 work.
 
-The test suite is implemented using the L<Test::LectroTest> module. In order to
-keep the total test time in reasonable bounds, the default number of test attempts
-to falsify the test properties is kept at a low number of 100. You can
-enable more rigorous testing by setting the environment variable
-C<PERL_TEST_ATTEMPTS> to a higher value. A value in the range of C<1500> to
-C<3000> is probably a good idea, but takes a long time to test.
-
 =head1 AUTHOR
 
 Steffen Mueller E<lt>smueller@cpan.orgE<gt>, L<http://steffen-mueller.net/>

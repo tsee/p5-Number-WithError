@@ -38,7 +38,7 @@ DESCRIPTION
     symmetric and asymmetric errors. It overloads practically all common
     arithmetic operations and trigonometric functions to propagate the
     errors. It can do proper scientific rounding (as explained in more
-    detail below in the documentation of the "significant_digit()" method).
+    detail below in the documentation of the significant_digit() method).
 
     You can use Math::BigFloat objects as the internal representation of
     numbers in order to support arbitrary precision calculations.
@@ -57,30 +57,49 @@ OVERLOADED INTERFACE
     equivalent methods. The assignment forms of arithmetic operators (e.g.
     "+=") are availlable if their normal counterpart is overloaded.
 
-    Addition: "$x + $y" implemented by the "$x->add($y)" method.
-    Increment: "$x++" implemented by the "$x->add(1)" method.
-    Subtraction: "$x - $y" implemented by the "$x->subtract($y)" method
-    Decrement: "$x--" implemented by the "$x->subtract(1)" method.
-    Multiplication: "$x * $y" implemented by the "$x->multiply($y)" method.
-    Division: "$x / $y" implemented by the "$x->divide($y)" method.
-    Exponentiation: "$x ** $y" implemented by the "$x->exponentiate($y)"
-    method.
-    Sine: "sin($x)" implemented by the "$x->sin()" method.
-    Cosine: "cos($x)" implemented by the "$x->cos()" method.
-    Stringification "$x" is implemented by the "$x->round()" method.
-    Cast to a number (i.e. numeric context) is implemented by the
-    "$x->number()" method.
-    Boolean context is implemented by the "$x->number()" method.
-    Unary minus "-$x" is implemented by the "$x->multiply(-1)" method.
-    Logical not is implemented via a boolean context.
-    Absolute value "abs($x)" is implemented via "$x->abs()".
-    Natural logarithm "log($x)" is implemented via "$x->log()".
-    Square Root "sqrt($x)" is implemented via "$x->sqrt()".
-    Numeric comparison operators "$x == $y", "$x != $y", etc. are
-    implemented via "$x-$<gt"numeric_cmp($y)>.
-    String comparison operators "$x eq $y", "$x ne $y", etc. are implemented
-    via "$x-$<gt"full_cmp($y)>. They might not do what you expect. Please
-    read the documentation.
+    * Addition: "$x + $y" implemented by the "$x->add($y)" method.
+
+    * Increment: "$x++" implemented by the "$x->add(1)" method.
+
+    * Subtraction: "$x - $y" implemented by the "$x->subtract($y)" method
+
+    * Decrement: "$x--" implemented by the "$x->subtract(1)" method.
+
+    * Multiplication: "$x * $y" implemented by the "$x->multiply($y)"
+      method.
+
+    * Division: "$x / $y" implemented by the "$x->divide($y)" method.
+
+    * Exponentiation: "$x ** $y" implemented by the "$x->exponentiate($y)"
+      method.
+
+    * Sine: sin($x) implemented by the "$x->sin()" method.
+
+    * Cosine: cos($x) implemented by the "$x->cos()" method.
+
+    * Stringification "$x" is implemented by the "$x->round()" method.
+
+    * Cast to a number (i.e. numeric context) is implemented by the
+      "$x->number()" method.
+
+    * Boolean context is implemented by the "$x->number()" method.
+
+    * Unary minus "-$x" is implemented by the "$x->multiply(-1)" method.
+
+    * Logical not is implemented via a boolean context.
+
+    * Absolute value abs($x) is implemented via "$x->abs()".
+
+    * Natural logarithm log($x) is implemented via "$x->log()".
+
+    * Square Root sqrt($x) is implemented via "$x->sqrt()".
+
+    * Numeric comparison operators "$x == $y", "$x != $y", etc. are
+      implemented via "$x-$<gt"numeric_cmp($y)>.
+
+    * String comparison operators "$x eq $y", "$x ne $y", etc. are
+      implemented via "$x-$<gt"full_cmp($y)>. They might not do what you
+      expect. Please read the documentation.
 
     Here's a list of overloadable operations that aren't overloaded in the
     context of this module:
@@ -138,14 +157,9 @@ CONSTRUCTORS
     works exactly like "new" except that it makes all internal numbers
     instances of "Math::BigFloat" for high precision calculations.
 
-    The module does not load "Math::BigFloat" at compile time to avoid
-    loading a big module that isn't needed all the time. Instead, this
-    module makes use of the prefork pragma and loads "Math::BigFloat" when
-    needed at run-time.
-
   witherror
     This constructor is not a method. It is a subroutine that can be
-    exported to your namespace on demand. It works exactly as the "new()"
+    exported to your namespace on demand. It works exactly as the new()
     method except it's a subroutine and shorter.
 
     I'm normally not for this kind of shortcut in object-oriented code, but
@@ -153,15 +167,15 @@ CONSTRUCTORS
     you'll appreciate it. Trust me.
 
     Note to authors of subclasses: If you inherit from this module, you'll
-    need to implement your own "witherror()" because otherwise, it will
-    still return objects of this class, not your subclass.
+    need to implement your own witherror() because otherwise, it will still
+    return objects of this class, not your subclass.
 
   witherror_big
-    This is also not a method. It does the same as "witherror()". It can
-    also be optionally be exported to your namespace.
+    This is also not a method. It does the same as witherror(). It can also
+    be optionally be exported to your namespace.
 
     It uses the "new_big" constructor instead of the "new" constructor used
-    by "witherror()".
+    by witherror().
 
 ARITHMETIC METHODS
     All of these methods implement an arithmetic operation on the object and
@@ -267,7 +281,7 @@ METHODS FOR BUILTIN FUNCTIONS
     Error Propagation: "err-c = sqrt( err-a^2 / cos(a)^4 ) = abs( err-a /
     cos(a)^2 )"
 
-    Since there is no built-in "tan()" function, this operation is not
+    Since there is no built-in tan() function, this operation is not
     available via the overloaded interface.
 
   abs
@@ -285,8 +299,8 @@ ROUNDING, STRINGIFICATION AND OUTPUT METHODS
     digit.
 
   number
-    Determines the significant digit using the "significant_digit()" method,
-    rounds the number that the object "number()" is called on represents to
+    Determines the significant digit using the significant_digit() method,
+    rounds the number that the object number() is called on represents to
     that digit and returns the rounded number.
 
     Regardless of the internal representation of the number, this returns an
@@ -307,7 +321,7 @@ ROUNDING, STRINGIFICATION AND OUTPUT METHODS
 
   round
     This method determines the significant digit using the
-    "significant_digit()" method. Then, it rounds the number represented by
+    significant_digit() method. Then, it rounds the number represented by
     the object and all associated errors to that digit.
 
     Then, the method concatenates the number with its errors and returns the
@@ -355,18 +369,17 @@ ROUNDING, STRINGIFICATION AND OUTPUT METHODS
     This method returns a reference to an array of errors of the object it
     is called on.
 
-    Unlike the "raw_error()" method, this method takes proper care to copy
-    all objects and references to defy action at a distance. The structure
-    of the returned array reference is akin to that returned by
-    "raw_error()".
+    Unlike the raw_error() method, this method takes proper care to copy all
+    objects and references to defy action at a distance. The structure of
+    the returned array reference is akin to that returned by raw_error().
 
     Furthermore, this method rounds all errors to the significant digit as
-    determined by "significant_digit()".
+    determined by significant_digit().
 
   raw_error
     Returns the internal representation of the errors of the current object.
-    Note that (just like "raw_number()", this does not clone the data for
-    safe use without action at a distance. Instead, it directly returns the
+    Note that (just like raw_number(), this does not clone the data for safe
+    use without action at a distance. Instead, it directly returns the
     internal reference to the error structure. The structure is an array of
     errors. Each error may either be a string or floating point number or a
     "Math::BigFloat" object or an array reference. In case of an array
@@ -378,8 +391,8 @@ ROUNDING, STRINGIFICATION AND OUTPUT METHODS
 
   as_array
     This method returns the information stored in the object as an array
-    (i.e. a list in this context) which can be passed to the "new()" method
-    to recreate the object.
+    (i.e. a list in this context) which can be passed to the new() method to
+    recreate the object.
 
     The first element of the return list will be the number itself. If the
     object uses "Math::BigFloat" for the internal representation, this
@@ -410,7 +423,7 @@ COMPARISON
 
     *Numeric comparison* means in this case that the represented numbers
     will be rounded and then compared. If you would like a comparison that
-    takes care of errors, please have a look at the "full_cmp()" method.
+    takes care of errors, please have a look at the full_cmp() method.
 
     The method returns -1 if the rounded number represented by the object is
     numerically less than the rounded number represented by the first
@@ -422,7 +435,7 @@ COMPARISON
   full_cmp
     This method implements a full comparison of two objects. That means, it
     takes their numeric values, rounds them and compares them just like the
-    "numeric_cmp()" method.
+    numeric_cmp() method.
 
     If, however, the numbers are equal, this method iterates over the
     errors, rounds them and then compares them. If all errors are equal,
@@ -448,22 +461,11 @@ SEE ALSO
     "Number::WithError" object to the "Math::Symbolic" variables and it
     should work.
 
-    You also possibly want to have a look at the prefork pragma.
-
-    The test suite is implemented using the Test::LectroTest module. In
-    order to keep the total test time in reasonable bounds, the default
-    number of test attempts to falsify the test properties is kept at a low
-    number of 100. You can enable more rigorous testing by setting the
-    environment variable "PERL_TEST_ATTEMPTS" to a higher value. A value in
-    the range of 1500 to 3000 is probably a good idea, but takes a long time
-    to test.
-
 AUTHOR
-    Steffen Mueller <modules at steffen-mueller dot net>,
-    <http://steffen-mueller.net/>
+    Steffen Mueller <smueller@cpan.org>, <http://steffen-mueller.net/>
 
 COPYRIGHT
-    Copyright 2006-2010 Steffen Mueller.
+    Copyright 2006-2010, 2026 Steffen Mueller.
 
     This program is free software; you can redistribute it and/or modify it
     under the same terms as Perl itself.

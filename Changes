@@ -3,6 +3,9 @@ Revision history for Perl extension Number::WithError.
 (unreleased)
   - Load Scalar::Util explicitly in Number::WithError and remove remaining
     Params::Util usage in tests.
+  - Remove Test::LectroTest dependency and replace t/04arith.t and
+    t/05functions.t with deterministic Test::More suites.
+  - Drop stale Module::Install-generated META.yml and t/regression.txt.
 
 1.02  Sun Dec 20 2026
   - Drop unnecessary legacy dependencies.
