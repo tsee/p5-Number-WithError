@@ -38,6 +38,8 @@ Revision history for Perl extension Number::WithError.
     significant_digit() calls in full_cmp().
   - Support optional per-call rounding mode in round(), number(), and
     error(), and add round_shared_exponent() for shared-exponent output.
+  - Add square(), atan2() (method and overloaded), hypot(), interval(),
+    weighted_mean(), chi2(), and reduced_chi2().
 
 1.02  Sun Dec 20 2026
   - Drop unnecessary legacy dependencies.

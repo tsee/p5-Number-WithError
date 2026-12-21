@@ -1200,6 +1200,80 @@ sub tanh {
   } => ref($o1);
 }
 
+=head2 square
+
+Calculates C<a^2> for the object B<a> with exact self-correlation
+(C<err-c = 2 * abs(a) * err-a>), unlike C<$a * $a> which assumes
+independent factors.
+
+=cut
+
+sub square {
+  my $o1 = shift;
+  my $n1 = $o1->{num};
+  return bless {
+    num    => $n1 * $n1,
+    errors => _prop_unary($o1->{errors}, 2 * $n1),
+  } => ref($o1);
+}
+
+=head2 atan2
+
+Calculates the two-argument arc tangent C<atan2(a, b)> (where B<a> is the
+object and B<b> is the argument) and returns a new object. Returns C<undef>
+if B<b> is invalid or both B<a> and B<b> are zero. Also available via the
+overloaded C<atan2($y, $x)> function.
+
+=cut
+
+sub atan2 { push @_, \&_atan2; goto &_apply; }
+
+sub _atan2 {
+  my ($o1, $o2, $switch) = @_;
+  $o2 = _coerce($o1, $o2);
+  return undef if not defined $o2;
+
+  my ($y, $x, $ey, $ex) = ($o1->{num}, $o2->{num}, $o1->{errors}, $o2->{errors});
+  if ($switch) {
+    ($y, $x)   = ($x, $y);
+    ($ey, $ex) = ($ex, $ey);
+  }
+  return undef if $y == 0 && $x == 0;
+
+  my $r  = _hypot($x, $y);
+  my $dy = ($x / $r) / $r;
+  my $dx = -($y / $r) / $r;
+  return bless {
+    num    => _atan2_val($y, $x),
+    errors => _prop_bin($ey, $ex, $dy, $dx),
+  } => ref($o1);
+}
+
+=head2 hypot
+
+Calculates C<sqrt(a^2 + b^2)> for the object B<a> and argument B<b> in an
+overflow- and underflow-safe manner. Returns C<undef> if B<b> is invalid or
+if both B<a> and B<b> are zero with non-zero errors.
+
+=cut
+
+sub hypot {
+  my ($o1, $o2) = @_;
+  $o2 = _coerce($o1, $o2);
+  return undef if not defined $o2;
+
+  my ($n1, $n2, $e1, $e2) = ($o1->{num}, $o2->{num}, $o1->{errors}, $o2->{errors});
+  my $r = _hypot($n1, $n2);
+  if ($r == 0) {
+    return undef if _has_nonzero_err($e1) || _has_nonzero_err($e2);
+    return bless { num => 0, errors => _prop_bin($e1, $e2, 0, 0) } => ref($o1);
+  }
+  return bless {
+    num    => $r,
+    errors => _prop_bin($e1, $e2, $n1 / $r, $n2 / $r),
+  } => ref($o1);
+}
+
 
 
 
@@ -1657,6 +1731,101 @@ sub within_sigma {
   return CORE::abs($z) <= $n_sigma ? 1 : 0;
 }
 
+=head2 interval
+
+Returns the two-element list C<($lower, $upper)> representing the interval
+C<[num - $n_sigma * err_lower, num + $n_sigma * err_upper]>, where
+C<$n_sigma> defaults to C<1> and C<err_lower>/C<err_upper> come from
+C<total_error()>.
+
+=cut
+
+sub interval {
+  my ($self, $n_sigma) = @_;
+  $n_sigma = 1 unless defined $n_sigma;
+  my $tot = $self->total_error();
+  my ($up, $lo) = _ARRAY0($tot) ? ($tot->[0], $tot->[1]) : ($tot, $tot);
+  return ($self->{num} - $n_sigma * $lo, $self->{num} + $n_sigma * $up);
+}
+
+=head2 weighted_mean
+
+Class method: C<Number::WithError-E<gt>weighted_mean(@measurements)>.
+Computes the inverse-variance weighted mean of one or more measurements,
+returning a new object with a single combined uncertainty. Asymmetric errors
+use the average of their upper and lower bounds. Returns C<undef> if the
+list is empty, any element is invalid, or any element has zero total error.
+
+=cut
+
+sub weighted_mean {
+  my $class = shift;
+  $class = ref($class) || $class;
+  return undef unless @_;
+
+  my ($sum_w, $sum_wx) = (0, 0);
+  foreach my $m (@_) {
+    my $obj = _INSTANCE($m, 'Number::WithError') ? $m : $class->new($m);
+    return undef unless defined $obj;
+    my $tot = $obj->total_error();
+    my $sig = _ARRAY0($tot) ? (($tot->[0] + $tot->[1]) / 2) : $tot;
+    return undef if $sig == 0;
+    my $w = (1 / $sig) / $sig;
+    $sum_w  += $w;
+    $sum_wx += $w * $obj->{num};
+  }
+
+  return bless {
+    num    => $sum_wx / $sum_w,
+    errors => [ 1 / CORE::sqrt($sum_w) ],
+  } => $class;
+}
+
+=head2 chi2
+
+Class method: C<Number::WithError-E<gt>chi2(@measurements)>.
+Computes the chi-squared statistic of two or more measurements with respect
+to their inverse-variance weighted mean. Returns C<undef> if fewer than two
+measurements are given, any element is invalid, or any element has zero total
+error.
+
+=cut
+
+sub chi2 {
+  my $class = shift;
+  $class = ref($class) || $class;
+  return undef if @_ < 2;
+
+  my $wm = $class->weighted_mean(@_);
+  return undef unless defined $wm;
+  my $mean = $wm->{num};
+
+  my $chi2 = 0;
+  foreach my $m (@_) {
+    my $obj = _INSTANCE($m, 'Number::WithError') ? $m : $class->new($m);
+    my $tot = $obj->total_error();
+    my $sig = _ARRAY0($tot) ? (($tot->[0] + $tot->[1]) / 2) : $tot;
+    my $pull = ($obj->{num} - $mean) / $sig;
+    $chi2 += $pull * $pull;
+  }
+  return $chi2;
+}
+
+=head2 reduced_chi2
+
+Class method: C<Number::WithError-E<gt>reduced_chi2(@measurements)>.
+Returns C<chi2(@measurements) / (@measurements - 1)>, or C<undef> if
+C<chi2()> is undefined.
+
+=cut
+
+sub reduced_chi2 {
+  my $class = shift;
+  my $c2 = $class->chi2(@_);
+  return undef unless defined $c2;
+  return $c2 / (@_ - 1);
+}
+
 
 =head2 round_a_number
 
@@ -1918,6 +2087,7 @@ use overload
   'abs' => \&abs,
   'sqrt' => \&sqrt,
   'log' => \&log,
+  'atan2' => \&_atan2,
   '<=>' => \&_num_eq,
   'cmp' => \&_full_eq,
   ;

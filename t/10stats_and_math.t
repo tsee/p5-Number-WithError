@@ -132,4 +132,89 @@ sub numeq {
     is( witherror(5)->within_sigma(5), undef, 'within_sigma with zero combined error -> undef' );
 }
 
+# 3. square(), atan2(), hypot(), interval(), weighted_mean(), chi2(), reduced_chi2()
+{
+    # square()
+    my $sq = witherror(3, 0.1)->square();
+    isa_ok( $sq, 'Number::WithError', 'square()' );
+    ok( numeq($sq->{num}, 9), 'square(3) == 9' );
+    ok( numeq($sq->{errors}[0], 0.6), 'square(3 +/- 0.1) err == 0.6 (2*3*0.1)' );
+
+    my $sq_neg = witherror(-3, [0.2, 0.1])->square();
+    is_deeply( $sq_neg->{errors}[0], [0.6, 1.2], 'square(-3) swaps asym bounds' );
+
+    # atan2()
+    my $y = witherror(1, 0.1);
+    my $x = witherror(1, 0.1);
+    my $a_m = $y->atan2($x);
+    my $a_o = atan2($y, $x);
+    ok( numeq($a_m->{num}, PI / 4), 'atan2(1, 1) == pi/4' );
+    ok( numeq($a_m->{errors}[0], sqrt(0.5 * 0.1**2)), 'atan2(1+/-0.1, 1+/-0.1) err' );
+    ok( numeq($a_o->{num}, PI / 4), 'overload atan2(obj, obj)' );
+
+    my $a_s1 = atan2($y, 1);
+    ok( numeq($a_s1->{num}, PI / 4), 'overload atan2(obj, scalar)' );
+    my $a_s2 = atan2(1, $x);
+    ok( numeq($a_s2->{num}, PI / 4), 'overload atan2(scalar, obj)' );
+
+    my $a_asym = atan2(witherror(1, [0.2, 0.1]), witherror(1, [0.2, 0.1]));
+    # dy = +0.5, dx = -0.5 -> upper uses (0.2, 0.1), lower uses (0.1, 0.2)
+    ok( numeq($a_asym->{errors}[0][0], sqrt(0.01 + 0.0025)), 'atan2 asym upper' );
+    ok( numeq($a_asym->{errors}[0][1], sqrt(0.0025 + 0.01)), 'atan2 asym lower' );
+
+    ok( !defined(atan2(witherror(0, 0.1), witherror(0, 0.1))), 'atan2(0, 0) -> undef' );
+    ok( !defined(witherror(1, 0.1)->atan2('invalid')),        'atan2 invalid -> undef' );
+
+    my $ba = atan2(witherror_big('1', '0.1'), witherror_big('1', '0.1'));
+    isa_ok( $ba->{num}, 'Math::BigFloat', 'big atan2()' );
+    ok( numeq($ba->{num}, PI / 4), 'big atan2(1, 1) value' );
+
+    # hypot()
+    my $h = witherror(3, 0.3)->hypot(witherror(4, 0.4));
+    ok( numeq($h->{num}, 5), 'hypot(3, 4) == 5' );
+    ok( numeq($h->{errors}[0], sqrt((0.6*0.3)**2 + (0.8*0.4)**2)), 'hypot(3, 4) err' );
+
+    my $hh = witherror(3e200, 3e199)->hypot(witherror(4e200, 4e199));
+    ok( numeq($hh->{num} / 1e200, 5), 'hypot(3e200, 4e200) avoids overflow' );
+    ok( !defined(witherror(0, 0.1)->hypot(0)), 'hypot(0+/-0.1, 0) -> undef' );
+    ok( numeq(witherror(0, 0)->hypot(0)->{num}, 0), 'hypot(0+/-0, 0) == 0' );
+
+    # interval()
+    my ($lo1, $hi1) = witherror(10, [2, 1])->interval();
+    ok( numeq($lo1, 9),  'interval() lower' );
+    ok( numeq($hi1, 12), 'interval() upper' );
+    my ($lo2, $hi2) = witherror(10, [2, 1])->interval(2);
+    ok( numeq($lo2, 8),  'interval(2) lower' );
+    ok( numeq($hi2, 14), 'interval(2) upper' );
+
+    # weighted_mean(), chi2(), reduced_chi2()
+    my $wm1 = Number::WithError->weighted_mean(witherror(10, 2), witherror(14, 2));
+    isa_ok( $wm1, 'Number::WithError', 'weighted_mean()' );
+    ok( numeq($wm1->{num}, 12), 'weighted_mean equal errors' );
+    ok( numeq($wm1->{errors}[0], sqrt(2)), 'weighted_mean equal errors sigma' );
+
+    my $wm2 = Number::WithError->weighted_mean(witherror(10, 1), witherror(20, 2));
+    # w1 = 1, w2 = 0.25 => mean = (10 + 5)/1.25 = 12, err = 1/sqrt(1.25)
+    ok( numeq($wm2->{num}, 12), 'weighted_mean unequal errors' );
+    ok( numeq($wm2->{errors}[0], 1 / sqrt(1.25)), 'weighted_mean unequal errors sigma' );
+
+    my $wm_asym = Number::WithError->weighted_mean(witherror(10, [1, 3]), witherror(14, 2));
+    ok( numeq($wm_asym->{num}, 12), 'weighted_mean asym uses average (1+3)/2 = 2' );
+
+    ok( !defined(Number::WithError->weighted_mean()), 'weighted_mean() empty -> undef' );
+    ok( !defined(Number::WithError->weighted_mean(witherror(5, 0))), 'weighted_mean zero err -> undef' );
+    ok( !defined(Number::WithError->weighted_mean('invalid')), 'weighted_mean invalid -> undef' );
+
+    my $c2 = Number::WithError->chi2(witherror(10, 2), witherror(14, 2));
+    # mean=12, pulls = (-1)^2 + (+1)^2 = 2
+    ok( numeq($c2, 2), 'chi2 == 2' );
+    ok( numeq(Number::WithError->reduced_chi2(witherror(10, 2), witherror(14, 2)), 2), 'reduced_chi2 == 2' );
+    ok( !defined(Number::WithError->chi2(witherror(10, 2))), 'chi2 with 1 element -> undef' );
+    ok( !defined(Number::WithError->reduced_chi2(witherror(10, 2))), 'reduced_chi2 with 1 element -> undef' );
+
+    my $wmb = Number::WithError->weighted_mean(witherror_big('10', '2'), witherror_big('14', '2'));
+    isa_ok( $wmb->{num}, 'Math::BigFloat', 'weighted_mean BigFloat' );
+    ok( numeq($wmb->{num}, 12), 'weighted_mean BigFloat value' );
+}
+
 done_testing();
