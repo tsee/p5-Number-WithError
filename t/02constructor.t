@@ -252,6 +252,10 @@ test_construction_method(
     ok( !defined(Number::WithError->new('5 +/- 0.1 garbage')), 'trailing garbage returns undef' );
     ok( !defined(Number::WithError->new('5 + 0.1')),         'incomplete asymmetric error returns undef' );
     ok( !defined(Number::WithError->new('5 +/-')),           'dangling +/- returns undef' );
+
+    ok( !defined(Number::WithError->new('abc', 0.1)),        'multi-arg invalid num returns undef' );
+    ok( !defined(Number::WithError->new(5, 'abc')),          'multi-arg invalid scalar err returns undef' );
+    ok( !defined(Number::WithError->new(5, ['abc', 0.1])),   'multi-arg invalid asym err returns undef' );
 }
 
 done_testing();

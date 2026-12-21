@@ -32,6 +32,10 @@ Revision history for Perl extension Number::WithError.
   - Add elementary math methods (exp, log10, asin, acos, atan, sinh, cosh,
     tanh) and statistical helpers (total_error, combine_errors,
     relative_error, z_score, within_sigma) with t/10stats_and_math.t.
+  - Validate multi-arg new() inputs, preserve Math::BigFloat in mixed
+    arithmetic, return undef on division by 0 and tan() poles, support
+    negative bases with exact integer exponents, and avoid redundant
+    significant_digit() calls in full_cmp().
 
 1.02  Sun Dec 20 2026
   - Drop unnecessary legacy dependencies.

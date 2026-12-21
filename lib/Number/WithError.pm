@@ -38,6 +38,21 @@ sub _INSTANCE ($$)
     return (Scalar::Util::blessed($_[0]) and $_[0]->isa($_[1])) ? $_[0] : undef;
 }
 
+sub _is_valid_num {
+    my ($v) = @_;
+    return 0 unless defined $v;
+    return 1 if _INSTANCE($v, 'Math::BigFloat');
+    return ($v =~ /^\s*$CFloat\s*$/) ? 1 : 0;
+}
+
+sub _coerce {
+    my ($o1, $o2) = @_;
+    return $o2 if _INSTANCE($o2, 'Number::WithError');
+    return _INSTANCE($o1->{num}, 'Math::BigFloat')
+        ? $o1->new_big($o2)
+        : $o1->new($o2);
+}
+
 sub _exp_val {
     my ($x) = @_;
     return _INSTANCE($x, 'Math::BigFloat') ? $x->copy->bexp() : CORE::exp($x);
@@ -367,6 +382,8 @@ sub new {
     return _parse_string($num, $class);
   }
 
+  return undef unless _is_valid_num($num);
+
   my $errors = [];
   my $self = {
     num => $num,
@@ -382,9 +399,12 @@ sub new {
         push @$errors, 0;
       }
       elsif (@$err == 1) {
+        return undef if defined($err->[0]) && !_is_valid_num($err->[0]);
         push @$errors, defined($err->[0]) ? CORE::abs($err->[0]) : 0;
       }
       else {
+        return undef if defined($err->[0]) && !_is_valid_num($err->[0]);
+        return undef if defined($err->[1]) && !_is_valid_num($err->[1]);
         push @$errors, [
           defined($err->[0]) ? CORE::abs($err->[0]) : 0,
           defined($err->[1]) ? CORE::abs($err->[1]) : 0,
@@ -392,6 +412,7 @@ sub new {
       }
     }
     else {
+      return undef if defined($err) && !_is_valid_num($err);
       push @$errors, defined($err) ? CORE::abs($err) : 0;
     }
   }
@@ -465,7 +486,6 @@ sub new_big {
 
   return undef if not defined $obj;
 
-  require Math::BigFloat;
   $obj->{num} = Math::BigFloat->new($obj->{num});
 
   foreach my $e (@{$obj->{errors}}) {
@@ -524,7 +544,9 @@ sub _apply {
     $obj = shift;
   }
   else {
-    $obj = $self->new(@_);
+    $obj = _INSTANCE($self->{num}, 'Math::BigFloat')
+      ? $self->new_big(@_)
+      : $self->new(@_);
   }
   return undef if not defined $obj;
 
@@ -567,7 +589,7 @@ sub _addition {
   my $o1 = shift;
   my $o2 = shift;
   my $switch = shift;
-  $o2 = $o1->new($o2) if not _INSTANCE($o2, 'Number::WithError');
+  $o2 = _coerce($o1, $o2);
   return undef if not defined $o2;
 
   my $e1 = $o1->{errors};
@@ -608,7 +630,7 @@ sub subtract { push @_, \&_subtraction; goto &_apply; }
 sub _subtraction {
   my $o1 = shift;
   my $o2 = shift;
-  $o2 = $o1->new($o2) if not _INSTANCE($o2, 'Number::WithError');
+  $o2 = _coerce($o1, $o2);
   return undef if not defined $o2;
 
   my $switch = shift;
@@ -657,7 +679,7 @@ sub _multiplication {
   my $o1 = shift;
   my $o2 = shift;
   my $switch = shift;
-  $o2 = $o1->new($o2) if not _INSTANCE($o2, 'Number::WithError');
+  $o2 = _coerce($o1, $o2);
   return undef if not defined $o2;
 
   my $e1 = $o1->{errors};
@@ -699,7 +721,7 @@ sub _division {
   my $o1 = shift;
   my $o2 = shift;
   my $switch = shift;
-  $o2 = $o1->new($o2) if not _INSTANCE($o2, 'Number::WithError');
+  $o2 = _coerce($o1, $o2);
   return undef if not defined $o2;
 
   my $e1 = $o1->{errors};
@@ -713,6 +735,8 @@ sub _division {
     ($n1, $n2) = ($n2, $n1);
     ($e1, $e2) = ($e2, $e1);
   }
+
+  return undef if $n2 == 0;
 
   $res->{num} = $n1 / $n2;
   my $errs = _prop_bin($e1, $e2, 1 / $n2, -$res->{num} / $n2);
@@ -752,7 +776,7 @@ sub _exponentiation {
   my $o1 = shift;
   my $o2 = shift;
   my $switch = shift;
-  $o2 = $o1->new($o2) if not _INSTANCE($o2, 'Number::WithError');
+  $o2 = _coerce($o1, $o2);
   return undef if not defined $o2;
 
   my $e1 = $o1->{errors};
@@ -768,7 +792,15 @@ sub _exponentiation {
     ($e1, $e2) = ($e2, $e1);
   }
 
-  return undef if $n1 < 0;
+  my $neg_int_pow = 0;
+  if ($n1 < 0) {
+    if (!_has_nonzero_err($e2) && $n2 == int($n2)) {
+      $neg_int_pow = 1;
+    }
+    else {
+      return undef;
+    }
+  }
   if ($n1 == 0) {
     return undef if $n2 < 0;
     return undef if _has_nonzero_err($e2);
@@ -780,6 +812,10 @@ sub _exponentiation {
   my ($sh1, $sh2);
   if ($n1 == 0) {
     $sh1 = ($n2 == 1) ? 1 : 0;
+    $sh2 = 0;
+  }
+  elsif ($neg_int_pow) {
+    $sh1 = ($n2 == 0) ? 0 : ($n2 * $n1**($n2 - 1));
     $sh2 = 0;
   }
   else {
@@ -946,11 +982,12 @@ sub tan {
   my $e1 = $o1->{errors};
   my $n1 = $o1->{num};
 
-  my $errs = [];
-  my $res = {errors => $errs};
+  my $c = CORE::cos($n1);
+  return undef if $c == 0;
 
-  $res->{num} = _my_tan($n1);
-  $res->{errors} = _prop_unary($e1, 1 / (CORE::cos($n1)**2));
+  my $res = {};
+  $res->{num} = CORE::sin($n1) / $c;
+  $res->{errors} = _prop_unary($e1, 1 / ($c * $c));
 
   bless $res => ref($o1);
   return $res;
@@ -1484,7 +1521,7 @@ is zero.
 
 sub z_score {
   my ($self, $other) = @_;
-  $other = $self->new($other) if not _INSTANCE($other, 'Number::WithError');
+  $other = _coerce($self, $other);
   return undef if not defined $other;
 
   my $diff = $self->{num} - $other->{num};
@@ -1672,16 +1709,15 @@ sub full_cmp {
 
   return undef if not defined $arg;
 
-  my $numeq = $self->numeric_cmp($arg);
+  my $sig1 = $self->significant_digit();
+  my $sig2 = $arg->significant_digit();
 
+  my $numeq = round_a_number($self->{num}, $sig1) <=> round_a_number($arg->{num}, $sig2);
 
   # numbers differ or undef
   if ($numeq or not defined $numeq) {
     return $numeq;
   }
-
-  my $sig1 = $self->significant_digit();
-  my $sig2 = $arg->significant_digit();
 
   my $max = $#{$self->{errors}} > $#{$arg->{errors}} ? $#{$self->{errors}} : $#{$arg->{errors}};
   foreach my $no (0..$max) {

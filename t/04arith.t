@@ -175,13 +175,24 @@ my $err_pow = sub { sqrt(($_[3]*$_[2]**($_[3]-1)*$_[0])**2 + (log($_[2])*$_[2]**
     check_result($asym / $sym_multi, 0.5, $asym, $sym_multi, $err_div, 0, 'mixed shapes l1 < l2 (/)', 0, 1);
 }
 
-# 4. Negative base in exponentiation returns undef
+# 4. Negative base in exponentiation: exact integer with zero exp error works, fractional returns undef
 {
     my $neg = witherror(-2, 0.1);
     my $pos = witherror(3, 0.1);
-    ok( !defined($neg->exponentiate($pos)), 'negative base exponentiate() returns undef' );
-    ok( !defined($neg ** $pos),            'negative base ** returns undef' );
-    ok( !defined((-2) ** $pos),            'negative scalar ** returns undef' );
+    ok( !defined($neg->exponentiate($pos)), 'negative base ** nonzero-err exponent -> undef' );
+    ok( !defined($neg ** $pos),            'overload negative base ** nonzero-err exponent -> undef' );
+    ok( !defined((-2) ** $pos),            'negative scalar ** nonzero-err exponent -> undef' );
+    ok( !defined($neg ** 2.5),             'negative base ** fractional exponent -> undef' );
+
+    my $sq = $neg ** 2;
+    isa_ok($sq, 'Number::WithError', '(-2 +/- 0.1) ** 2');
+    ok( numeq($sq->{num}, 4, 0), '(-2) ** 2 == 4' );
+    ok( numeq($sq->{errors}[0], 0.4, 0), '(-2 +/- 0.1) ** 2 err == 0.4' );
+
+    my $cu = $neg ** 3;
+    isa_ok($cu, 'Number::WithError', '(-2 +/- 0.1) ** 3');
+    ok( numeq($cu->{num}, -8, 0), '(-2) ** 3 == -8' );
+    ok( numeq($cu->{errors}[0], 1.2, 0), '(-2 +/- 0.1) ** 3 err == 1.2' );
 }
 
 # 5. Migrated regression cases from former t/regression.txt
@@ -428,6 +439,19 @@ for my $trial (1 .. 30) {
     my $hdiv = witherror(2e200, 1e199) / witherror(1e200, 1e199);
     ok( numeq($hdiv->{num}, 2, 0), 'division by 1e200 value' );
     ok( numeq($hdiv->{errors}[0], sqrt(0.1**2 + 0.2**2), 0), 'division by 1e200 avoids n2^2 overflow' );
+
+    # Mixed Math::BigFloat + scalar, and division by zero
+    my $bmix = witherror_big('10', '0.3') + 2;
+    isa_ok($bmix->{num}, 'Math::BigFloat', 'big + scalar preserves BigFloat num');
+    isa_ok($bmix->{errors}[0], 'Math::BigFloat', 'big + scalar preserves BigFloat err');
+    ok( numeq($bmix->{num}, 12, 0), 'big + scalar value' );
+
+    my $bmix_m = witherror_big('10', '0.3')->add(2);
+    isa_ok($bmix_m->{num}, 'Math::BigFloat', 'big->add(scalar) preserves BigFloat num');
+    isa_ok($bmix_m->{errors}[0], 'Math::BigFloat', 'big->add(scalar) preserves BigFloat err');
+
+    ok( !defined(witherror(5, 0.1) / 0), 'division by 0 returns undef' );
+    ok( !defined(witherror(1, 0.1) / witherror(0, 0.1)), 'division by 0+/-0.1 returns undef' );
 }
 
 done_testing();
