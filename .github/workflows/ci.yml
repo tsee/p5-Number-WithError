@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            perl: '5.20'
+            multi_thread: false
+          - os: ubuntu-latest
+            perl: '5.28'
+            multi_thread: false
+          - os: ubuntu-latest
+            perl: '5.36'
+            multi_thread: false
+          - os: ubuntu-latest
+            perl: '5.38'
+            multi_thread: false
+          - os: ubuntu-latest
+            perl: '5.40'
+            multi_thread: false
+            pod_tests: true
+          - os: ubuntu-latest
+            perl: '5.40'
+            multi_thread: true
+          - os: macos-latest
+            perl: '5.40'
+            multi_thread: false
+          - os: windows-latest
+            perl: '5.38'
+            distribution: strawberry
+            multi_thread: true
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Perl
+        uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: ${{ matrix.perl }}
+          distribution: ${{ matrix.distribution || 'default' }}
+          multi-thread: ${{ matrix.multi_thread }}
+
+      - name: Verify ithreads support
+        if: matrix.multi_thread
+        run: perl -MConfig -e 'die "Expected ithreads-enabled Perl" unless $Config{useithreads}'
+
+      - name: Install POD test dependencies
+        if: matrix.pod_tests
+        run: cpanm --notest Test::Pod Test::Pod::Coverage
+
+      - name: Configure and build
+        run: |
+          perl Makefile.PL
+          perl -MConfig -e 'system($Config{make}) == 0 or exit 1'
+
+      - name: Run tests
+        run: prove -b -v t/
+
+      - name: Check distribution manifest and disttest
+        if: runner.os == 'Linux'
+        run: |
+          make distcheck
+          make disttest
+
+  test-32bit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure, build, and test (32-bit)
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/work" -w /work i386/perl:5.38 \
+            perl -MConfig -e '
+              for my $cmd (
+                [$^X, "Makefile.PL"],
+                [$Config{make}],
+                ["prove", "-b", "-v", "t/"],
+              ) {
+                system(@$cmd) == 0 or exit 1;
+              }
+            '
+
+  test-longdouble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Cache Perl 5.40.1 (-Duselongdouble)
+        id: cache-perl-ld
+        uses: actions/cache@v4
+        with:
+          path: ~/perl-ld
+          key: perl-longdouble-5.40.1-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Build Perl 5.40.1 (-Duselongdouble)
+        if: steps.cache-perl-ld.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL https://www.cpan.org/src/5.0/perl-5.40.1.tar.gz -o /tmp/perl-5.40.1.tar.gz
+          tar -xzf /tmp/perl-5.40.1.tar.gz -C /tmp
+          cd /tmp/perl-5.40.1
+          ./Configure -des -Dprefix="$HOME/perl-ld" -Duselongdouble -Dman1dir=none -Dman3dir=none
+          make -j"$(nproc)"
+          make install
+          rm -rf /tmp/perl-5.40.1 /tmp/perl-5.40.1.tar.gz
+
+      - name: Verify uselongdouble, build, and test
+        run: |
+          "$HOME/perl-ld/bin/perl" -MConfig -e 'die "Expected uselongdouble" unless $Config{uselongdouble}'
+          "$HOME/perl-ld/bin/perl" Makefile.PL
+          "$HOME/perl-ld/bin/perl" -MConfig -e 'system($Config{make}) == 0 or exit 1'
+          "$HOME/perl-ld/bin/prove" -b -v t/

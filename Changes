@@ -11,6 +11,8 @@ Revision history for Perl extension Number::WithError.
     t/04arith.t, and t/05functions.t.
   - Fix _apply() lexical shadowing so arithmetic methods accept non-object
     arguments, and return undef cleanly on invalid operands.
+  - Add cross-platform GitHub Actions CI workflow (Linux, macOS, Windows,
+    ithreads, 32-bit, and -Duselongdouble).
 
 1.02  Sun Dec 20 2026
   - Drop unnecessary legacy dependencies.
