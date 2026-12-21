@@ -362,8 +362,10 @@ ROUNDING, STRINGIFICATION AND OUTPUT METHODS
     in stone. The way the significant digit is computed in the presence of
     errors is merely a convention. In this case, it stems from particle
     physics. It might well be that in your particular scientific community,
-    there are other conventions. One, for example, is to use the second
-    non-zero digit only if the first is a 1.
+    there are other conventions. You can pass an optional rounding mode
+    ('default' or 'pdg') to significant_digit($mode), or set
+    "$Number::WithError::ROUNDING_MODE = 'pdg'" to opt into the Particle
+    Data Group 3-5-4 rule.
 
   error
     This method returns a reference to an array of errors of the object it
@@ -447,6 +449,28 @@ COMPARISON
     can never be the same error, hence the method will not return 0.
     Instead, it guesses which error is larger by using the upper error bound
     of the asymmetric error. (Well, yes, not very useful.)
+
+ALGORITHMS AND REFERENCES
+    * Gaussian Error Propagation: All binary and unary operations propagate
+      uncertainties using first-order Taylor expansion assuming uncorrelated
+      (zero-covariance) errors: "sigma_f = sqrt( sum_i (df/dx_i * sigma_i)^2
+      )". Because zero covariance is assumed, expressions such as "$x - $x"
+      or "$x / $x" combine errors in quadrature rather than cancelling. See
+      JCGM 100:2008 (GUM), Section 5.1.
+
+    * Asymmetric Errors: Asymmetric errors "[upper, lower]" are propagated
+      component-wise with sign-aware bound swapping when "df/dx_i < 0".
+      Combining asymmetric errors in quadrature (split-Gaussian / dimidiated
+      Gaussian approximation) is a first-order approximation; see R. Barlow,
+      "Asymmetric Statistical Errors", PHYSTAT 2003 (arXiv:physics/0406120).
+
+    * Rounding Conventions: By default ("$ROUNDING_MODE = 'default'"),
+      errors are rounded to two significant digits. When "$ROUNDING_MODE =
+      'pdg'" (or significant_digit('pdg')), the Particle Data Group 3-5-4
+      rule is used: three-digit mantissas in 100..354 keep two significant
+      digits, 355..949 keep one significant digit, and 950..999 round up to
+      1000 keeping two significant digits. See Particle Data Group, *Review
+      of Particle Physics*, Section "Presentation of Results".
 
 SUPPORT
     Bugs should be reported via the GitHub issue tracker at

@@ -19,6 +19,7 @@ our %EXPORT_TAGS = (
 
 our $CFloat = qr/[+-]?(?=\d|\.\d)\d*(?:\.\d*)?(?:[Ee][+-]?\d+)?/;
 our $CFloatCapture = qr/([+-]?)(?=\d|\.\d)(\d*)(\.\d*)?([Ee][+-]?\d+)?/;
+our $ROUNDING_MODE = 'default';
 
 # define function "tan"
 #use Math::Symbolic;
@@ -1088,52 +1089,36 @@ carved in stone. B<The way the significant digit is computed in the
 presence of errors is merely a convention.> In this case, it stems
 from particle physics. It might well be that
 in your particular scientific community, there are other conventions.
-One, for example, is to use the second non-zero digit only if the first
-is a 1.
+You can pass an optional rounding mode (C<'default'> or C<'pdg'>) to
+C<significant_digit($mode)>, or set C<$Number::WithError::ROUNDING_MODE = 'pdg'>
+to opt into the Particle Data Group 3-5-4 rule.
 
 =cut
 
-# Implementation for significant digit = first non-zero unless first non-zero==1
-#sub significant_digit {
-#  my $self = shift;
-#
-#  my $significant;
-#  foreach my $err (map {ref($_) eq 'ARRAY' ? @$_ : $_} @{$self->{errors}}) {
-#    my $sci = sprintf('%e', $err);
-#    $sci =~ /^(.+)[eE]([+-]?\d+)$/ or die;
-#    my $pre = $1;
-#    my $exp = $2;
-#    if ($pre !~ /[1-9]/) {
-#      next;
-#    }
-#    elsif ($pre =~ /^[^1-9]*1/) {
-#      $significant = $exp-1 if not defined $significant or $exp-1 < $significant;
-#    }
-#    else {
-#      $significant = $exp if not defined $significant or $exp < $significant;
-#    }
-#  }
-#  return defined($significant) ? 0+$significant : undef;
-#}
-
 sub significant_digit {
   my $self = shift;
+  my $mode = shift;
+  $mode = $ROUNDING_MODE unless defined $mode;
 
   my $significant;
   foreach my $err (map {ref($_) eq 'ARRAY' ? @$_ : $_} @{$self->{errors}}) {
     next unless defined $err;
-    my $exp;
+    my ($sci_exp, $d3);
     if (_INSTANCE($err, 'Math::BigFloat')) {
       next if $err->is_zero() || $err->is_nan() || $err->is_inf();
       my ($m, $e) = $err->parts();
-      $exp = ($e + length($m->copy->babs->bstr) - 1) - 1;
+      my $dstr = $m->copy->babs->bstr();
+      $sci_exp = $e + length($dstr) - 1;
+      $d3 = 0 + substr($dstr . '00', 0, 3);
     }
     else {
       next if $err == 0;
-      my $sci = sprintf('%e', $err);
-      next unless $sci =~ /[eE]([+-]?\d+)$/;
-      $exp = $1 - 1;
+      my $sci = sprintf('%.2e', CORE::abs($err));
+      next unless $sci =~ /^(\d)\.(\d{2})[eE]([+-]?\d+)$/;
+      $d3 = 0 + "$1$2";
+      $sci_exp = 0 + $3;
     }
+    my $exp = ($mode eq 'pdg' && $d3 >= 355) ? $sci_exp : ($sci_exp - 1);
     $significant = $exp if not defined $significant or $exp < $significant;
   }
   return defined($significant) ? 0+$significant : undef;
@@ -1495,6 +1480,39 @@ use overload
 __END__
 
 =pod
+
+=head1 ALGORITHMS AND REFERENCES
+
+=over 2
+
+=item *
+
+B<Gaussian Error Propagation:> All binary and unary operations propagate
+uncertainties using first-order Taylor expansion assuming uncorrelated
+(zero-covariance) errors:
+C<sigma_f = sqrt( sum_i (df/dx_i * sigma_i)^2 )>. Because zero covariance is
+assumed, expressions such as C<$x - $x> or C<$x / $x> combine errors in
+quadrature rather than cancelling. See JCGM 100:2008 (GUM), Section 5.1.
+
+=item *
+
+B<Asymmetric Errors:> Asymmetric errors C<[upper, lower]> are propagated
+component-wise with sign-aware bound swapping when C<df/dx_i E<lt> 0>.
+Combining asymmetric errors in quadrature (split-Gaussian / dimidiated
+Gaussian approximation) is a first-order approximation; see R. Barlow,
+"Asymmetric Statistical Errors", PHYSTAT 2003 (arXiv:physics/0406120).
+
+=item *
+
+B<Rounding Conventions:> By default (C<$ROUNDING_MODE = 'default'>), errors are
+rounded to two significant digits. When C<$ROUNDING_MODE = 'pdg'> (or
+C<significant_digit('pdg')>), the Particle Data Group 3-5-4 rule is used:
+three-digit mantissas in 100..354 keep two significant digits, 355..949 keep
+one significant digit, and 950..999 round up to 1000 keeping two significant
+digits. See Particle Data Group, I<Review of Particle Physics>, Section
+"Presentation of Results".
+
+=back
 
 =head1 SUPPORT
 

@@ -98,6 +98,20 @@ foreach my $n (@n) {
 
     my $huge = Number::WithError->new_big('1.2346e500', '1e498');
     is( $huge->number(), '1.235e+500', 'BigFloat handles exponents > 1e308' );
+
+    # PDG 3-5-4 rounding mode
+    is( Number::WithError->new(1.234, 0.354)->significant_digit('pdg'), -2, 'PDG 0.354 -> 2 sig digits (-2)' );
+    is( Number::WithError->new(1.234, 0.355)->significant_digit('pdg'), -1, 'PDG 0.355 -> 1 sig digit (-1)' );
+    is( Number::WithError->new(1.234, 0.949)->significant_digit('pdg'), -1, 'PDG 0.949 -> 1 sig digit (-1)' );
+    is( Number::WithError->new(1.234, 0.950)->significant_digit('pdg'), -1, 'PDG 0.950 -> -1' );
+
+    {
+        local $Number::WithError::ROUNDING_MODE = 'pdg';
+        is( Number::WithError->new(1.234, 0.354)->round(), '1.23e+00 +/- 3.5e-01', 'PDG 0.354 round()' );
+        is( Number::WithError->new(1.234, 0.355)->round(), '1.2e+00 +/- 4e-01',   'PDG 0.355 round()' );
+        is( Number::WithError->new(1.234, 0.960)->round(), '1.2e+00 +/- 1.0e+00', 'PDG 0.960 rounds to 1.0e+00' );
+        is( Number::WithError->new_big('1.234', '0.355')->round(), '1.2e+00 +/- 4e-01', 'PDG BigFloat round()' );
+    }
 }
 
 done_testing();
