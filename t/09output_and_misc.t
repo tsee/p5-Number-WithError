@@ -123,16 +123,16 @@ use Number::WithError qw(:all);
     isa_ok( $sub1->abs(), 'MyTestWithError', 'subclass abs' );
 }
 
-# 7. Subprocess load-time warning check (list-form open)
+# 7. Subprocess load-time warning check (list-form open, Win32-safe -e)
 {
     open my $fh, '-|', $^X, '-w', "-I$LIB_DIR", '-e',
-        'require Number::WithError; Number::WithError->import(":all"); print "OK\n"'
+        '$SIG{__WARN__}=sub{die(@_)};require(q(Number/WithError.pm));Number::WithError->import(q(:all));print(q(OK))'
         or die "open perl -w failed: $!";
     local $/;
     my $out = <$fh>;
     close $fh;
-    is( $?, 0, 'perl -w load exited cleanly' );
-    is( $out, "OK\n", 'perl -w load produced no warnings on stdout' );
+    is( $?, 0, 'perl -w load exited cleanly without warnings' );
+    is( $out, 'OK', 'perl -w load printed expected output' );
 }
 
 done_testing();
