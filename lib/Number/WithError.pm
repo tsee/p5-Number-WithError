@@ -37,6 +37,20 @@ sub _INSTANCE ($$)
     return (Scalar::Util::blessed($_[0]) and $_[0]->isa($_[1])) ? $_[0] : undef;
 }
 
+sub _has_nonzero_err {
+    my ($errs) = @_;
+    foreach my $e (@$errs) {
+        next unless defined $e;
+        if (_ARRAY0($e)) {
+            return 1 if ($e->[0] || 0) != 0 || ($e->[1] || 0) != 0;
+        }
+        else {
+            return 1 if $e != 0;
+        }
+    }
+    return 0;
+}
+
 =head1 NAME
 
 Number::WithError - Numbers with error propagation and scientific rounding
@@ -787,6 +801,11 @@ sub _exponentiation {
   }
 
   return undef if $n1 < 0;
+  if ($n1 == 0) {
+    return undef if $n2 < 0;
+    return undef if _has_nonzero_err($e2);
+    return undef if $n2 > 0 && $n2 < 1 && _has_nonzero_err($e1);
+  }
 
   $res->{num} = $n1 ** $n2;
 
@@ -794,8 +813,15 @@ sub _exponentiation {
   my $l2 = $#$e2;
   my $len = $l1 > $l2 ? $l1 : $l2;
 
-  my $sh1 = $n2*$n1**($n2-1);
-  my $sh2 = CORE::log($n1)*$n1**$n2;
+  my ($sh1, $sh2);
+  if ($n1 == 0) {
+    $sh1 = ($n2 == 1) ? 1 : 0;
+    $sh2 = 0;
+  }
+  else {
+    $sh1 = $n2*$n1**($n2-1);
+    $sh2 = CORE::log($n1)*$n1**$n2;
+  }
 
   foreach (0..$len) {
     my $le1 = $e1->[$_] || 0;
@@ -859,6 +885,7 @@ sub sqrt {
   my $n1 = $o1->{num};
 
   return undef if $n1 < 0;
+  return undef if $n1 == 0 && _has_nonzero_err($e1);
 
   my $errs = [];
   my $res = {errors => $errs};
@@ -868,13 +895,16 @@ sub sqrt {
   my $l1 = $#$e1;
 
   my $len = $#$e1;
-  my $sh1 = 2*sqrt($n1);
+  my $sh1 = 2 * $res->{num};
 
   foreach (0..$len) {
     my $le1 = $e1->[$_] || 0;
     my $ary1 = _ARRAY0 $le1;
 
-    if (!$ary1) {
+    if ($n1 == 0) {
+      push @$errs, $ary1 ? [0, 0] : 0;
+    }
+    elsif (!$ary1) {
       push @$errs, CORE::abs($le1 / $sh1);
     }
     else {
@@ -904,7 +934,7 @@ sub log {
 
   my $e1 = $o1->{errors};
   my $n1 = $o1->{num};
-  return undef if $n1 < 0;
+  return undef if $n1 <= 0;
 
   my $errs = [];
   my $res = {errors => $errs};

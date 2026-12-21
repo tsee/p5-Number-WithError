@@ -21,6 +21,8 @@ Revision history for Perl extension Number::WithError.
     fix bool overloading for zero values with errors.
   - Fix full_cmp() asymmetric-vs-symmetric comparison to use the upper bound
     consistently and preserve antisymmetry.
+  - Handle 0 safely in log(), sqrt(), and exponentiate() instead of dying
+    on domain errors or division by zero.
 
 1.02  Sun Dec 20 2026
   - Drop unnecessary legacy dependencies.

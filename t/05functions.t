@@ -233,4 +233,26 @@ for my $trial (1 .. 30) {
     ok( numeq($sum_sq->{num}, 1, 0), 'sin^2 + cos^2 == 1' );
 }
 
+# 8. Regression: domain / division-by-zero edge cases at 0
+{
+    my $z0  = witherror(0);
+    my $z00 = witherror(0, 0);
+    my $ze  = witherror(0, 0.1);
+
+    ok( !defined($z0->log()),  'log(0) -> undef' );
+    ok( !defined(log($ze)),    'overload log(0 +/- 0.1) -> undef' );
+
+    my $s0 = $z0->sqrt();
+    isa_ok($s0, 'Number::WithError', 'sqrt(0) with no errors');
+    is( $s0->{num}, 0, 'sqrt(0) value is 0' );
+
+    my $s00 = $z00->sqrt();
+    isa_ok($s00, 'Number::WithError', 'sqrt(0 +/- 0)');
+    is( $s00->{num}, 0, 'sqrt(0 +/- 0) value is 0' );
+    is( $s00->{errors}[0], 0, 'sqrt(0 +/- 0) error is 0' );
+
+    ok( !defined($ze->sqrt()), 'sqrt(0 +/- 0.1) -> undef' );
+    ok( !defined(sqrt($ze)),   'overload sqrt(0 +/- 0.1) -> undef' );
+}
+
 done_testing();

@@ -389,4 +389,29 @@ for my $trial (1 .. 30) {
     ok( !defined($x ** 'invalid'),         'overload ** invalid -> undef' );
 }
 
+# 10. Regression: zero-base exponentiation edge cases
+{
+    my $z_err  = witherror(0, 0.1);
+    my $z_zero = witherror(0, 0);
+    my $e_pos  = witherror(2, 0.1);
+
+    my $z2 = $z_err ** 2;
+    isa_ok($z2, 'Number::WithError', '0(+/-0.1) ** 2');
+    is( $z2->{num}, 0, '0 ** 2 value is 0' );
+    is( $z2->{errors}[0], 0, '0(+/-0.1) ** 2 error is 0' );
+
+    my $z1 = $z_err ** 1;
+    isa_ok($z1, 'Number::WithError', '0(+/-0.1) ** 1');
+    is( $z1->{num}, 0, '0 ** 1 value is 0' );
+    is( $z1->{errors}[0], 0.1, '0(+/-0.1) ** 1 error is 0.1' );
+
+    ok( !defined($z_err ** $e_pos), '0 ** (2 +/- 0.1) -> undef' );
+    ok( !defined($z_err ** 0.5),    '0(+/-0.1) ** 0.5 -> undef' );
+    ok( !defined($z_zero ** -1),    '0 ** -1 -> undef' );
+
+    my $zz = $z_zero ** 0.5;
+    isa_ok($zz, 'Number::WithError', '0(+/-0) ** 0.5');
+    is( $zz->{num}, 0, '0 ** 0.5 value is 0' );
+}
+
 done_testing();
