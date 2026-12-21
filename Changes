@@ -36,6 +36,8 @@ Revision history for Perl extension Number::WithError.
     arithmetic, return undef on division by 0 and tan() poles, support
     negative bases with exact integer exponents, and avoid redundant
     significant_digit() calls in full_cmp().
+  - Support optional per-call rounding mode in round(), number(), and
+    error(), and add round_shared_exponent() for shared-exponent output.
 
 1.02  Sun Dec 20 2026
   - Drop unnecessary legacy dependencies.

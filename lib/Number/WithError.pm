@@ -1234,7 +1234,8 @@ point and any number of digits is an exponent in C<eXXX> notation.
 
 sub number {
   my $self = shift;
-  my $sig = $self->significant_digit();
+  my $mode = shift;
+  my $sig = $self->significant_digit($mode);
   return round_a_number($self->{num}, $sig);
 }
 
@@ -1272,7 +1273,8 @@ Returns the previously described string.
 
 sub round {
   my $self = shift;
-  my $sig = $self->significant_digit();
+  my $mode = shift;
+  my $sig = $self->significant_digit($mode);
 
   my $str = round_a_number($self->{num}, $sig);
 
@@ -1288,6 +1290,101 @@ sub round {
     }
   }
   return $str;
+}
+
+sub _shift_sci_to_exp {
+  my ($sci, $target_exp, $sig) = @_;
+  return $sci unless $sci =~ /^([+-]?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/;
+  my ($sign, $int, $frac, $e) = ($1, $2, defined($3) ? $3 : '', 0 + $4);
+  my $decimals = $target_exp - $sig;
+  $decimals = 0 if $decimals < 0;
+
+  my $digits = $int . $frac;
+  if ($digits =~ /^0+$/) {
+    return '0' . ($decimals > 0 ? '.' . ('0' x $decimals) : '');
+  }
+
+  my $pos = length($int) + ($e - $target_exp);
+  if ($pos <= 0) {
+    $digits = ('0' x (1 - $pos)) . $digits;
+    $pos = 1;
+  }
+  my $need = $pos + $decimals;
+  if (length($digits) < $need) {
+    $digits .= '0' x ($need - length($digits));
+  }
+  elsif (length($digits) > $need) {
+    $digits = substr($digits, 0, $need);
+  }
+
+  my $int_part  = substr($digits, 0, $pos);
+  my $frac_part = $decimals > 0 ? '.' . substr($digits, $pos, $decimals) : '';
+  return $sign . $int_part . $frac_part;
+}
+
+=head2 round_shared_exponent
+
+Like C<round()>, but factors out a common base-10 exponent across the number
+and all of its errors (e.g. C<(3.268 + 0.250 - 0.300 +/- 0.050)e-04>, or
+C<5.65 +/- 0.31> when the shared exponent is zero). Accepts an optional
+rounding C<$mode> (C<'default'> or C<'pdg'>).
+
+=cut
+
+sub round_shared_exponent {
+  my $self = shift;
+  my $mode = shift;
+  my $sig  = $self->significant_digit($mode);
+  return $self->round($mode) unless defined $sig;
+
+  my $num_sci = round_a_number($self->{num}, $sig);
+  return $self->round($mode)
+    unless $num_sci =~ /^([+-]?(?:\d+(?:\.\d+)?))[eE]([+-]?\d+)$/;
+  my ($num_mant, $num_exp) = ($1, 0 + $2);
+
+  my @err_parts;
+  my $max_err_exp;
+  foreach my $err (@{$self->{errors}}) {
+    if (ref($err) eq 'ARRAY' && @$err == 2) {
+      my $u = round_a_number($err->[0], $sig);
+      my $l = round_a_number($err->[1], $sig);
+      for my $s ($u, $l) {
+        if ($s =~ /^([+-]?\d+(?:\.\d+)?)[eE]([+-]?\d+)$/ && $1 != 0) {
+          my $ee = 0 + $2;
+          $max_err_exp = $ee if !defined($max_err_exp) || $ee > $max_err_exp;
+        }
+      }
+      push @err_parts, [ $u, $l ];
+    }
+    else {
+      my $v = ref($err) eq 'ARRAY' ? $err->[0] : $err;
+      my $s = round_a_number($v, $sig);
+      if ($s =~ /^([+-]?\d+(?:\.\d+)?)[eE]([+-]?\d+)$/ && $1 != 0) {
+        my $ee = 0 + $2;
+        $max_err_exp = $ee if !defined($max_err_exp) || $ee > $max_err_exp;
+      }
+      push @err_parts, $s;
+    }
+  }
+
+  my $shared_exp = ($num_mant != 0)
+    ? $num_exp
+    : (defined($max_err_exp) ? $max_err_exp : $sig);
+
+  my $body = _shift_sci_to_exp($num_sci, $shared_exp, $sig);
+  foreach my $ep (@err_parts) {
+    if (ref($ep) eq 'ARRAY') {
+      $body .= ' + ' . _shift_sci_to_exp($ep->[0], $shared_exp, $sig)
+             . ' - ' . _shift_sci_to_exp($ep->[1], $shared_exp, $sig);
+    }
+    else {
+      $body .= ' +/- ' . _shift_sci_to_exp($ep, $shared_exp, $sig);
+    }
+  }
+
+  return $shared_exp == 0
+    ? $body
+    : sprintf('(%s)e%+03d', $body, $shared_exp);
 }
 
 
@@ -1380,7 +1477,8 @@ determined by C<significant_digit()>.
 
 sub error{
   my $self = shift;
-  my $sig = $self->significant_digit();
+  my $mode = shift;
+  my $sig = $self->significant_digit($mode);
 
   my $errors = [];
   foreach my $err (@{$self->{errors}}) {

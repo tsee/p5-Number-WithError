@@ -112,6 +112,29 @@ foreach my $n (@n) {
         is( Number::WithError->new(1.234, 0.960)->round(), '1.2e+00 +/- 1.0e+00', 'PDG 0.960 rounds to 1.0e+00' );
         is( Number::WithError->new_big('1.234', '0.355')->round(), '1.2e+00 +/- 4e-01', 'PDG BigFloat round()' );
     }
+
+    # Per-call rounding mode without mutating $ROUNDING_MODE
+    my $pm = Number::WithError->new(1.234, 0.355);
+    is( $pm->round('pdg'),  '1.2e+00 +/- 4e-01', 'per-call round("pdg")' );
+    is( $pm->number('pdg'), '1.2e+00',           'per-call number("pdg")' );
+    is_deeply( $pm->error('pdg'), ['4e-01'],     'per-call error("pdg")' );
+    is( "$pm", '1.23e+00 +/- 3.5e-01',           'overloaded "" remains default mode' );
+
+    # Shared-exponent rendering
+    is( Number::WithError->new(5.647, 0.31)->round_shared_exponent(),
+        '5.65 +/- 0.31', 'round_shared_exponent at exp 0' );
+    is( Number::WithError->new('0.00032678', ['2.5e-5', '3e-5'], 5e-6)->round_shared_exponent(),
+        '(3.268 + 0.250 - 0.300 +/- 0.050)e-04', 'round_shared_exponent negative exp + asym' );
+    is( Number::WithError->new(1234.6, 12)->round_shared_exponent(),
+        '(1.235 +/- 0.012)e+03', 'round_shared_exponent positive exp' );
+    is( Number::WithError->new(42)->round_shared_exponent(),
+        '42', 'round_shared_exponent with no errors' );
+    is( Number::WithError->new(0, 0.31)->round_shared_exponent(),
+        '(0.0 +/- 3.1)e-01', 'round_shared_exponent zero value with error' );
+    is( $pm->round_shared_exponent('pdg'),
+        '1.2 +/- 0.4', 'round_shared_exponent("pdg")' );
+    is( Number::WithError->new_big('1.2346e500', '1e498')->round_shared_exponent(),
+        '(1.235 +/- 0.010)e+500', 'round_shared_exponent BigFloat huge exp' );
 }
 
 done_testing();
