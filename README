@@ -292,6 +292,66 @@ METHODS FOR BUILTIN FUNCTIONS
 
     Error Propagation: "err-c = err-a"
 
+  exp
+    Calculates "e**a" for the object a and returns the result as a new
+    object.
+
+    Formula: "c = exp(a)"
+
+    Error Propagation: "err-c = exp(a) * err-a"
+
+  log10
+    Calculates the base-10 logarithm of the object a. Returns "undef" if a
+    is less than or equal to zero.
+
+    Formula: "c = log10(a)"
+
+    Error Propagation: "err-c = abs( err-a / (a * ln(10)) )"
+
+  asin
+    Calculates the arc sine of the object a. Returns "undef" if "abs(a) >
+    1", or if "abs(a) == 1" with non-zero errors.
+
+    Formula: "c = asin(a)"
+
+    Error Propagation: "err-c = abs( err-a / sqrt(1 - a^2) )"
+
+  acos
+    Calculates the arc cosine of the object a. Returns "undef" if "abs(a) >
+    1", or if "abs(a) == 1" with non-zero errors.
+
+    Formula: "c = acos(a)"
+
+    Error Propagation: "err-c = abs( err-a / sqrt(1 - a^2) )"
+
+  atan
+    Calculates the arc tangent of the object a.
+
+    Formula: "c = atan(a)"
+
+    Error Propagation: "err-c = abs( err-a / (1 + a^2) )"
+
+  sinh
+    Calculates the hyperbolic sine of the object a.
+
+    Formula: "c = sinh(a)"
+
+    Error Propagation: "err-c = abs( cosh(a) * err-a )"
+
+  cosh
+    Calculates the hyperbolic cosine of the object a.
+
+    Formula: "c = cosh(a)"
+
+    Error Propagation: "err-c = abs( sinh(a) * err-a )"
+
+  tanh
+    Calculates the hyperbolic tangent of the object a.
+
+    Formula: "c = tanh(a)"
+
+    Error Propagation: "err-c = abs( err-a / cosh(a)^2 )"
+
 ROUNDING, STRINGIFICATION AND OUTPUT METHODS
     This section documents methods dealing with the extraction of data from
     the object. The methods implement rounding of numbers, stringification
@@ -405,6 +465,34 @@ ROUNDING, STRINGIFICATION AND OUTPUT METHODS
     "Math::BigFloat" objects or arrays containing two asymmetric errors.
     (Either as numbers or objects as explained above.) The data returned by
     this method will be copied deeply before being returned.
+
+  total_error
+    Combines all error components in quadrature and returns the resulting
+    total error. Returns 0 if the object has no errors, a scalar (or
+    "Math::BigFloat") if all errors are symmetric, or an array reference
+    "[upper, lower]" if any error is asymmetric.
+
+  combine_errors
+    Returns a new "Number::WithError" object with the same value and a
+    single combined error produced by total_error() (or no errors if the
+    original object had none).
+
+  relative_error
+    Returns the total error divided by abs(raw_number), or "undef" if the
+    number is zero. Returns an array reference "[upper, lower]" if any error
+    is asymmetric.
+
+  z_score
+    Computes the signed pull "(a - b) / sigma_combined" between the object a
+    and the argument b, where "sigma_combined" is the quadrature sum of the
+    two objects' total errors (using the appropriate upper/lower sides for
+    asymmetric errors). Returns "undef" if b is invalid or "sigma_combined"
+    is zero.
+
+  within_sigma
+    Returns true if "abs($self->z_score($other)) <= $n_sigma" (where
+    $n_sigma defaults to 1), false otherwise, or "undef" if z_score() is
+    undefined.
 
   round_a_number
     This is a helper function which can round a number to the specified

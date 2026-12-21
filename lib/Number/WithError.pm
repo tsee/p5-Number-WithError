@@ -38,6 +38,21 @@ sub _INSTANCE ($$)
     return (Scalar::Util::blessed($_[0]) and $_[0]->isa($_[1])) ? $_[0] : undef;
 }
 
+sub _exp_val {
+    my ($x) = @_;
+    return _INSTANCE($x, 'Math::BigFloat') ? $x->copy->bexp() : CORE::exp($x);
+}
+
+sub _atan2_val {
+    my ($y, $x) = @_;
+    if (_INSTANCE($y, 'Math::BigFloat') || _INSTANCE($x, 'Math::BigFloat')) {
+        my $by = _INSTANCE($y, 'Math::BigFloat') ? $y->copy() : Math::BigFloat->new($y);
+        my $bx = _INSTANCE($x, 'Math::BigFloat') ? $x->copy() : Math::BigFloat->new($x);
+        return Math::BigFloat::batan2($by, $bx);
+    }
+    return CORE::atan2($y, $x);
+}
+
 sub _has_nonzero_err {
     my ($errs) = @_;
     foreach my $e (@$errs) {
@@ -963,6 +978,191 @@ sub abs {
   return $new;
 }
 
+=head2 exp
+
+Calculates C<e**a> for the object B<a> and returns the result as a new object.
+
+Formula: C<c = exp(a)>
+
+Error Propagation: C<err-c = exp(a) * err-a>
+
+=cut
+
+sub exp {
+  my $o1 = shift;
+  my $n1 = $o1->{num};
+  my $val = _exp_val($n1);
+  return bless {
+    num    => $val,
+    errors => _prop_unary($o1->{errors}, $val),
+  } => ref($o1);
+}
+
+=head2 log10
+
+Calculates the base-10 logarithm of the object B<a>. Returns C<undef> if B<a>
+is less than or equal to zero.
+
+Formula: C<c = log10(a)>
+
+Error Propagation: C<err-c = abs( err-a / (a * ln(10)) )>
+
+=cut
+
+sub log10 {
+  my $o1 = shift;
+  my $n1 = $o1->{num};
+  return undef if $n1 <= 0;
+  my ($val, $ln10);
+  if (_INSTANCE($n1, 'Math::BigFloat')) {
+    $val  = $n1->copy->blog(10);
+    $ln10 = Math::BigFloat->new(10)->blog();
+  }
+  else {
+    $ln10 = CORE::log(10);
+    $val  = CORE::log($n1) / $ln10;
+  }
+  return bless {
+    num    => $val,
+    errors => _prop_unary($o1->{errors}, 1 / ($n1 * $ln10)),
+  } => ref($o1);
+}
+
+=head2 asin
+
+Calculates the arc sine of the object B<a>. Returns C<undef> if C<abs(a) E<gt> 1>,
+or if C<abs(a) == 1> with non-zero errors.
+
+Formula: C<c = asin(a)>
+
+Error Propagation: C<err-c = abs( err-a / sqrt(1 - a^2) )>
+
+=cut
+
+sub asin {
+  my $o1 = shift;
+  my $n1 = $o1->{num};
+  my $an = CORE::abs($n1);
+  return undef if $an > 1;
+  return undef if $an == 1 && _has_nonzero_err($o1->{errors});
+  my $root = CORE::sqrt(1 - $n1 * $n1);
+  my $val  = _atan2_val($n1, $root);
+  my $errs = ($an == 1) ? _prop_unary($o1->{errors}, 0) : _prop_unary($o1->{errors}, 1 / $root);
+  return bless { num => $val, errors => $errs } => ref($o1);
+}
+
+=head2 acos
+
+Calculates the arc cosine of the object B<a>. Returns C<undef> if C<abs(a) E<gt> 1>,
+or if C<abs(a) == 1> with non-zero errors.
+
+Formula: C<c = acos(a)>
+
+Error Propagation: C<err-c = abs( err-a / sqrt(1 - a^2) )>
+
+=cut
+
+sub acos {
+  my $o1 = shift;
+  my $n1 = $o1->{num};
+  my $an = CORE::abs($n1);
+  return undef if $an > 1;
+  return undef if $an == 1 && _has_nonzero_err($o1->{errors});
+  my $root = CORE::sqrt(1 - $n1 * $n1);
+  my $val  = _atan2_val($root, $n1);
+  my $errs = ($an == 1) ? _prop_unary($o1->{errors}, 0) : _prop_unary($o1->{errors}, -1 / $root);
+  return bless { num => $val, errors => $errs } => ref($o1);
+}
+
+=head2 atan
+
+Calculates the arc tangent of the object B<a>.
+
+Formula: C<c = atan(a)>
+
+Error Propagation: C<err-c = abs( err-a / (1 + a^2) )>
+
+=cut
+
+sub atan {
+  my $o1 = shift;
+  my $n1 = $o1->{num};
+  my $val = _atan2_val($n1, 1);
+  return bless {
+    num    => $val,
+    errors => _prop_unary($o1->{errors}, 1 / (1 + $n1 * $n1)),
+  } => ref($o1);
+}
+
+=head2 sinh
+
+Calculates the hyperbolic sine of the object B<a>.
+
+Formula: C<c = sinh(a)>
+
+Error Propagation: C<err-c = abs( cosh(a) * err-a )>
+
+=cut
+
+sub sinh {
+  my $o1 = shift;
+  my $n1 = $o1->{num};
+  my $ep = _exp_val($n1);
+  my $em = _exp_val(-$n1);
+  my $s  = ($ep - $em) / 2;
+  my $c  = ($ep + $em) / 2;
+  return bless {
+    num    => $s,
+    errors => _prop_unary($o1->{errors}, $c),
+  } => ref($o1);
+}
+
+=head2 cosh
+
+Calculates the hyperbolic cosine of the object B<a>.
+
+Formula: C<c = cosh(a)>
+
+Error Propagation: C<err-c = abs( sinh(a) * err-a )>
+
+=cut
+
+sub cosh {
+  my $o1 = shift;
+  my $n1 = $o1->{num};
+  my $ep = _exp_val($n1);
+  my $em = _exp_val(-$n1);
+  my $s  = ($ep - $em) / 2;
+  my $c  = ($ep + $em) / 2;
+  return bless {
+    num    => $c,
+    errors => _prop_unary($o1->{errors}, $s),
+  } => ref($o1);
+}
+
+=head2 tanh
+
+Calculates the hyperbolic tangent of the object B<a>.
+
+Formula: C<c = tanh(a)>
+
+Error Propagation: C<err-c = abs( err-a / cosh(a)^2 )>
+
+=cut
+
+sub tanh {
+  my $o1 = shift;
+  my $n1 = $o1->{num};
+  my $ep = _exp_val($n1);
+  my $em = _exp_val(-$n1);
+  my $s  = ($ep - $em) / 2;
+  my $c  = ($ep + $em) / 2;
+  return bless {
+    num    => $s / $c,
+    errors => _prop_unary($o1->{errors}, 1 / ($c * $c)),
+  } => ref($o1);
+}
+
 
 
 
@@ -1207,6 +1407,119 @@ sub as_array {
   my $self = shift;
   my $copy = $self->new;
   return( $copy->{num}, @{$copy->{errors}} );
+}
+
+
+=head2 total_error
+
+Combines all error components in quadrature and returns the resulting total
+error. Returns C<0> if the object has no errors, a scalar (or
+C<Math::BigFloat>) if all errors are symmetric, or an array reference
+C<[upper, lower]> if any error is asymmetric.
+
+=cut
+
+sub total_error {
+  my $self = shift;
+  my $errs = $self->{errors};
+  return 0 unless @$errs;
+
+  my $has_asym = 0;
+  my ($up, $lo) = (0, 0);
+  foreach my $e (@$errs) {
+    my $v = defined($e) ? $e : 0;
+    if (_ARRAY0($v)) {
+      $has_asym = 1;
+      $up = _hypot($up, $v->[0] || 0);
+      $lo = _hypot($lo, $v->[1] || 0);
+    }
+    else {
+      $up = _hypot($up, $v);
+      $lo = _hypot($lo, $v);
+    }
+  }
+  return $has_asym ? [ $up, $lo ] : $up;
+}
+
+=head2 combine_errors
+
+Returns a new C<Number::WithError> object with the same value and a single
+combined error produced by C<total_error()> (or no errors if the original
+object had none).
+
+=cut
+
+sub combine_errors {
+  my $self = shift;
+  my $num = ref($self->{num}) ? $self->{num}->copy() : $self->{num};
+  my $errs = @{$self->{errors}} ? [ $self->total_error() ] : [];
+  return bless { num => $num, errors => $errs } => ref($self);
+}
+
+=head2 relative_error
+
+Returns the total error divided by C<abs(raw_number)>, or C<undef> if the
+number is zero. Returns an array reference C<[upper, lower]> if any error is
+asymmetric.
+
+=cut
+
+sub relative_error {
+  my $self = shift;
+  return undef if $self->{num} == 0;
+  my $an  = CORE::abs($self->{num});
+  my $tot = $self->total_error();
+  return _ARRAY0($tot) ? [ $tot->[0] / $an, $tot->[1] / $an ] : ($tot / $an);
+}
+
+=head2 z_score
+
+Computes the signed pull C<(a - b) / sigma_combined> between the object B<a>
+and the argument B<b>, where C<sigma_combined> is the quadrature sum of the
+two objects' total errors (using the appropriate upper/lower sides for
+asymmetric errors). Returns C<undef> if B<b> is invalid or C<sigma_combined>
+is zero.
+
+=cut
+
+sub z_score {
+  my ($self, $other) = @_;
+  $other = $self->new($other) if not _INSTANCE($other, 'Number::WithError');
+  return undef if not defined $other;
+
+  my $diff = $self->{num} - $other->{num};
+  my $e1   = $self->total_error();
+  my $e2   = $other->total_error();
+
+  my ($s1, $s2);
+  if ($diff >= 0) {
+    $s1 = _ARRAY0($e1) ? $e1->[1] : $e1;
+    $s2 = _ARRAY0($e2) ? $e2->[0] : $e2;
+  }
+  else {
+    $s1 = _ARRAY0($e1) ? $e1->[0] : $e1;
+    $s2 = _ARRAY0($e2) ? $e2->[1] : $e2;
+  }
+
+  my $sigma = _hypot($s1, $s2);
+  return undef if $sigma == 0;
+  return $diff / $sigma;
+}
+
+=head2 within_sigma
+
+Returns true if C<abs($self-E<gt>z_score($other)) E<lt>= $n_sigma> (where
+C<$n_sigma> defaults to C<1>), false otherwise, or C<undef> if C<z_score()>
+is undefined.
+
+=cut
+
+sub within_sigma {
+  my ($self, $other, $n_sigma) = @_;
+  $n_sigma = 1 unless defined $n_sigma;
+  my $z = $self->z_score($other);
+  return undef if not defined $z;
+  return CORE::abs($z) <= $n_sigma ? 1 : 0;
 }
 
 

@@ -29,6 +29,9 @@ Revision history for Perl extension Number::WithError.
     stability, and swap asymmetric error bounds on negative derivatives.
   - Add opt-in PDG 3-5-4 rounding mode ($ROUNDING_MODE = 'pdg') and
     ALGORITHMS AND REFERENCES POD documentation.
+  - Add elementary math methods (exp, log10, asin, acos, atan, sinh, cosh,
+    tanh) and statistical helpers (total_error, combine_errors,
+    relative_error, z_score, within_sigma) with t/10stats_and_math.t.
 
 1.02  Sun Dec 20 2026
   - Drop unnecessary legacy dependencies.
