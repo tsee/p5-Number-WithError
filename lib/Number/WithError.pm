@@ -286,14 +286,17 @@ sub new {
         push @$errors, 0;
       }
       elsif (@$err == 1) {
-        push @$errors, CORE::abs($err->[0] || 0);
+        push @$errors, defined($err->[0]) ? CORE::abs($err->[0]) : 0;
       }
       else {
-        push @$errors, [CORE::abs($err->[0] || 0), CORE::abs($err->[1] || 0)];
+        push @$errors, [
+          defined($err->[0]) ? CORE::abs($err->[0]) : 0,
+          defined($err->[1]) ? CORE::abs($err->[1]) : 0,
+        ];
       }
     }
     else {
-      push @$errors, CORE::abs($err || 0);
+      push @$errors, defined($err) ? CORE::abs($err) : 0;
     }
   }
 
@@ -337,7 +340,32 @@ calculations.
 =cut
 
 sub new_big {
-  my $obj = shift()->new(@_);
+  my $class = shift;
+  if (@_ > 1) {
+    my $num = shift;
+    $num = Math::BigFloat->new($num)
+      if defined $num and not _INSTANCE($num, 'Math::BigFloat');
+    my @args = ($num);
+    foreach my $e (@_) {
+      if (_ARRAY0($e)) {
+        push @args, [
+          map {
+            defined($_)
+              ? (_INSTANCE($_, 'Math::BigFloat') ? $_ : Math::BigFloat->new($_))
+              : undef
+          } @$e
+        ];
+      }
+      else {
+        push @args, defined($e)
+          ? (_INSTANCE($e, 'Math::BigFloat') ? $e : Math::BigFloat->new($e))
+          : undef;
+      }
+    }
+    return $class->new(@args);
+  }
+
+  my $obj = $class->new(@_);
 
   return undef if not defined $obj;
 
@@ -1216,9 +1244,19 @@ sub significant_digit {
 
   my $significant;
   foreach my $err (map {ref($_) eq 'ARRAY' ? @$_ : $_} @{$self->{errors}}) {
-    my $sci = sprintf('%e', $err);
-    $sci =~ /[eE]([+-]?\d+)$/ or die;
-    my $exp = $1-1;
+    next unless defined $err;
+    my $exp;
+    if (_INSTANCE($err, 'Math::BigFloat')) {
+      next if $err->is_zero() || $err->is_nan() || $err->is_inf();
+      my ($m, $e) = $err->parts();
+      $exp = ($e + length($m->copy->babs->bstr) - 1) - 1;
+    }
+    else {
+      next if $err == 0;
+      my $sci = sprintf('%e', $err);
+      next unless $sci =~ /[eE]([+-]?\d+)$/;
+      $exp = $1 - 1;
+    }
     $significant = $exp if not defined $significant or $exp < $significant;
   }
   return defined($significant) ? 0+$significant : undef;
@@ -1328,47 +1366,59 @@ sub round_a_number {
   my $num = ref($number) ? $number->copy() : $number;
 
   return "$num" if not defined $digit;
-  return "$num" if $num =~ /^nan$/i;
 
-#  if (ref($num)) {
-#    my $rounded = $num->ffround($digit, 'odd')->bsstr();
-#    return $rounded;
-#  }
-#  else {
-    my $tmp = sprintf('%e', $num);
-    $tmp =~ /[eE]([+-]?\d+)$/
-      or die "Error rounding number '$num'. Result '$tmp' was expected to match /[eE][+-]?·\\d+/!";
+  if (_INSTANCE($num, 'Math::BigFloat')) {
+    return "$num" if $num->is_nan() || $num->is_inf();
+    my $scale = $digit >= 0 ? $digit + 1 : $digit;
+    my $r = $num->copy->ffround($scale);
+    return "0e$digit" if $r->is_zero();
+    my ($rm, $re) = $r->parts();
+    my $sign = $rm < 0 ? '-' : '';
+    my $digits = $rm->copy->babs->bstr();
+    my $sci_exp = $re + length($digits) - 1;
+    my $frac = $sci_exp - $digit;
+    $digits .= '0' x ($frac + 1 - length($digits)) if length($digits) < $frac + 1;
+    my $bef = $frac > 0
+      ? $sign . substr($digits, 0, 1) . '.' . substr($digits, 1)
+      : $sign . $digits;
+    return sprintf('%se%+03d', $bef, $sci_exp);
+  }
 
-    my $exp = $1 - $digit;
+  return "$num" if $num =~ /^[+-]?(?:nan|inf(?:inity)?)$/i;
 
-    my ($bef, $aft);
-    if ($exp >= 0) {
-      my $res = sprintf('%.'.$exp.'e', $num);
-      $res =~ /^([+-]?\d+|[+-]?\d*\.\d+)[eE]([+-]?\d+)$/ or die $res;
-      $bef = $1;
-      $aft = $2;
+  my $tmp = sprintf('%e', $num);
+  $tmp =~ /[eE]([+-]?\d+)$/
+    or die "Error rounding number '$num'. Result '$tmp' was expected to match /[eE][+-]?\\d+/!";
+
+  my $orig_exp = 0 + $1;
+  my $exp = $orig_exp - $digit;
+
+  my ($bef, $aft);
+  if ($exp >= 0) {
+    my $res = sprintf('%.'.$exp.'e', $num);
+    $res =~ /^([+-]?\d+|[+-]?\d*\.\d+)[eE]([+-]?\d+)$/ or die $res;
+    $bef = $1;
+    $aft = $2;
+    if (0 + $aft > $orig_exp) {
+      $bef .= ($bef =~ /\./ ? '' : '.') . '0' x ((0 + $aft) - $orig_exp);
     }
-    elsif ($exp <= -2) {
-      $bef = 0;
-      $aft = $digit;
+  }
+  elsif ($exp <= -2) {
+    $bef = 0;
+    $aft = $digit;
+  }
+  else {
+    # $exp == -1
+    if ($num =~ /([1-9])/) {
+      $bef = $1 >= 5 ? ($num < 0 ? -1 : 1) : 0;
     }
     else {
-      # $exp == -1
-      $num =~ /([1-9])/;
-      if (not defined $1) {
-        $bef = 0;
-      }
-      elsif ($1 >= 5) {
-        $bef = $num < 0 ? -1 : 1;
-      }
-      else {
-        $bef = 0;
-      }
-      $aft = $digit;
+      $bef = 0;
     }
+    $aft = $digit;
+  }
 
-    return "${bef}e$aft";
-#  }
+  return "${bef}e$aft";
 }
 
 
@@ -1553,7 +1603,7 @@ use overload
   '**' => \&_exponentiation,
   '""' => \&round,
   '0+' => \&number,
-  'bool' => \&number,
+  'bool' => sub { 0 + $_[0]->number() },
   'sin' => \&sin,
   'cos' => \&cos,
   'abs' => \&abs,

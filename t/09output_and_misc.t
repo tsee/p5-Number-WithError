@@ -51,6 +51,11 @@ use Number::WithError qw(:all);
     is( witherror(5, 0.0132, [0.5, 1])->significant_digit(), -3, 'significant_digit() picks minimum' );
     is( witherror(500, 25)->significant_digit(), 0, 'significant_digit(25) -> 0' );
     is( witherror(5000, 250)->significant_digit(), 1, 'significant_digit(250) -> 1' );
+
+    # Regression: zero/undef errors skipped in significant_digit()
+    is( witherror(5, 0)->significant_digit(),       undef, 'significant_digit(0) -> undef' );
+    is( witherror(5, undef)->significant_digit(),   undef, 'significant_digit(undef) -> undef' );
+    is( witherror(500, 0, 25)->significant_digit(), 0,     'zero error does not drag down sig digit' );
 }
 
 # 3. round_a_number()
@@ -98,6 +103,9 @@ use Number::WithError qw(:all);
     my $zero = witherror(0);
     is( int($zero), 0, '0+ on witherror(0) is 0' );
     ok( !$zero, 'witherror(0) is falsy' );
+
+    my $zero_err = witherror(0, 0.1);
+    ok( !$zero_err, 'witherror(0, 0.1) is falsy in boolean context' );
 }
 
 # 6. Subclassing preservation

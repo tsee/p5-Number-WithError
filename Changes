@@ -16,6 +16,9 @@ Revision history for Perl extension Number::WithError.
   - Fix constructor bugs: normalize empty arrayref errors to 0, preserve
     single-arg Math::BigFloat objects, and reject trailing garbage in
     _parse_string().
+  - Skip zero/undef/Inf/NaN errors in significant_digit(), fix carry-over
+    digit loss in round_a_number(), use native Math::BigFloat rounding, and
+    fix bool overloading for zero values with errors.
 
 1.02  Sun Dec 20 2026
   - Drop unnecessary legacy dependencies.

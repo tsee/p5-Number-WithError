@@ -88,6 +88,16 @@ foreach my $n (@n) {
 
     my $asym = Number::WithError->new(1.2345, [0.02, 0.03]);
     is_deeply( $asym->error(), [['2.0e-02', '3.0e-02']], 'error() formats asymmetric errors' );
+
+    # Regression: carry-over digit loss, Inf, BigFloat full precision & huge exponents
+    is( Number::WithError::round_a_number(9.999, -2), '1.000e+01', '9.999 carry-over preserves sig digit' );
+    is( Number::WithError::round_a_number('Inf', -2), 'Inf',       'round_a_number Inf' );
+
+    my $hi = Number::WithError->new_big('1.2345678901234567890123456789', '1e-25');
+    is( $hi->number(), '1.23456789012345678901234568e+00', 'BigFloat preserves full precision on number()' );
+
+    my $huge = Number::WithError->new_big('1.2346e500', '1e498');
+    is( $huge->number(), '1.235e+500', 'BigFloat handles exponents > 1e308' );
 }
 
 done_testing();
