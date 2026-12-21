@@ -1,5 +1,9 @@
 Revision history for Perl extension Number::WithError.
 
+(unreleased)
+  - Load Scalar::Util explicitly in Number::WithError and remove remaining
+    Params::Util usage in tests.
+
 1.02  Sun Dec 20 2026
   - Drop unnecessary legacy dependencies.
   - Add repository metadata for the "new" github repository.

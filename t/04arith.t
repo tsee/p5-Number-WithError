@@ -22,7 +22,7 @@ BEGIN {
 #####################################################################
 
 use Number::WithError ':all';
-use Params::Util qw/_INSTANCE/;
+use Scalar::Util ();
 BEGIN {
 	require Test::LectroTest;
    	if (defined $ENV{PERL_TEST_ATTEMPTS}) {
@@ -207,7 +207,7 @@ Property {
 	my $err_calc = sub { sqrt($_[0]**2 + $_[1]**2) };
 
 	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError');
+	return undef if not (Scalar::Util::blessed($res) && $res->isa('Number::WithError'));
 
 	if ( not numeq($res->{num}, $num) ) {
 		diag("Result of $Operator is $res->{num}. Should be $num.");
@@ -230,7 +230,7 @@ Property {
 	my $err_calc = sub { sqrt($_[0]**2 + $_[1]**2) };
 
 	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError');
+	return undef if not (Scalar::Util::blessed($res) && $res->isa('Number::WithError'));
 
 	if ( not numeq($res->{num}, $num) ) {
 		diag("Result of $Operator is $res->{num}. Should be $num.");
@@ -253,7 +253,7 @@ Property {
 	my $err_calc = sub { sqrt($_[0]**2 + $_[1]**2) };
 	
 	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError');
+	return undef if not (Scalar::Util::blessed($res) && $res->isa('Number::WithError'));
 
 	if ( not numeq($res->{num}, $num) ) {
 		diag("Result of $Operator is $res->{num}. Should be $num.");
@@ -280,7 +280,7 @@ Property {
 	my $err_calc = sub { sqrt($_[0]**2 + $_[1]**2) };
 
 	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError');
+	return undef if not (Scalar::Util::blessed($res) && $res->isa('Number::WithError'));
 
 	if ( not numeq($res->{num}, $num) ) {
 		diag("Result of $Operator is $res->{num}. Should be $num.");
@@ -303,7 +303,7 @@ Property {
 	my $err_calc = sub { sqrt($_[0]**2 + $_[1]**2) };
 
 	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError');
+	return undef if not (Scalar::Util::blessed($res) && $res->isa('Number::WithError'));
 
 	if ( not numeq($res->{num}, $num) ) {
 		diag("Result of $Operator is $res->{num}. Should be $num.");
@@ -326,7 +326,7 @@ Property {
 	my $err_calc = sub { sqrt($_[0]**2 + $_[1]**2) };
 	
 	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError');
+	return undef if not (Scalar::Util::blessed($res) && $res->isa('Number::WithError'));
 
 	if ( not numeq($res->{num}, $num) ) {
 		diag("Result of $Operator is $res->{num}. Should be $num.");
@@ -354,7 +354,7 @@ Property {
 	my $err_calc = sub { sqrt(($_[0]*$_[3])**2 + ($_[2]*$_[1])**2) };
 
 	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError');
+	return undef if not (Scalar::Util::blessed($res) && $res->isa('Number::WithError'));
 
 	if ( not numeq($res->{num}, $num) ) {
 		diag("Result of $Operator is $res->{num}. Should be $num.");
@@ -377,7 +377,7 @@ Property {
 	my $err_calc = sub { sqrt(($_[0]*$_[3])**2 + ($_[2]*$_[1])**2) };
 	
 	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError');
+	return undef if not (Scalar::Util::blessed($res) && $res->isa('Number::WithError'));
 
 	if ( not numeq($res->{num}, $num) ) {
 		diag("Result of $Operator is $res->{num}. Should be $num.");
@@ -400,7 +400,7 @@ Property {
 	my $err_calc = sub { sqrt(($_[0]*$_[3])**2 + ($_[2]*$_[1])**2) };
 	
 	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError');
+	return undef if not (Scalar::Util::blessed($res) && $res->isa('Number::WithError'));
 
 	if ( not numeq($res->{num}, $num) ) {
 		diag("Result of $Operator is $res->{num}. Should be $num.");
@@ -428,7 +428,7 @@ Property {
 	my $err_calc = sub { sqrt(($_[0]/$_[3])**2 + ($_[2]*$_[1]/$_[3]**2)**2) };
 
 	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError');
+	return undef if not (Scalar::Util::blessed($res) && $res->isa('Number::WithError'));
 
 	if ( not numeq($res->{num}, $num) ) {
 		diag("Result of $Operator is $res->{num}. Should be $num.");
@@ -451,7 +451,7 @@ Property {
 	my $err_calc = sub { sqrt(($_[0]/$_[3])**2 + ($_[2]*$_[1]/$_[3]**2)**2) };
 	
 	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError');
+	return undef if not (Scalar::Util::blessed($res) && $res->isa('Number::WithError'));
 
 	if ( not numeq($res->{num}, $num) ) {
 		diag("Result of $Operator is $res->{num}. Should be $num.");
@@ -474,7 +474,7 @@ Property {
 	my $err_calc = sub { sqrt( $_[0]**2/$_[3]**2 + $_[2]**2*$_[1]**2/$_[3]**4 ) };
 
 	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError');
+	return undef if not (Scalar::Util::blessed($res) && $res->isa('Number::WithError'));
 
 	if ( not numeq($res->{num}, $num) ) {
 		diag("Result of $Operator is $res->{num}. Should be $num.");
@@ -508,7 +508,7 @@ Property {
 		return undef;
 	}
 	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError');
+	return undef if not (Scalar::Util::blessed($res) && $res->isa('Number::WithError'));
 
 	if ( not numeq($res->{num}, $num) ) {
 		diag("Result of $Operator is $res->{num}. Should be $num.");
@@ -537,7 +537,7 @@ Property {
 		return undef;
 	}
 	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError');
+	return undef if not (Scalar::Util::blessed($res) && $res->isa('Number::WithError'));
 
 	if ( not numeq($res->{num}, $num) ) {
 		diag("Result of $Operator is $res->{num}. Should be $num.");
@@ -566,7 +566,7 @@ Property {
 		return undef;
 	}
 	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError');
+	return undef if not (Scalar::Util::blessed($res) && $res->isa('Number::WithError'));
 
 	if ( not numeq($res->{num}, $num) ) {
 		diag("Result of $Operator is $res->{num}. Should be $num.");

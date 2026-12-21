@@ -4,6 +4,7 @@ use 5.006;
 use strict;
 use warnings;
 use Math::BigFloat;
+use Scalar::Util ();
 
 our $VERSION = '1.02';
 
