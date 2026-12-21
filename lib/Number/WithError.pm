@@ -258,7 +258,7 @@ Cast to a number (i.e. numeric context) is implemented by the C<$x-E<gt>number()
 
 =item *
 
-Boolean context is implemented by the C<$x-E<gt>number()> method.
+Boolean context is implemented via numeric context (C<0 + $x-E<gt>number()>).
 
 =item *
 
@@ -282,6 +282,10 @@ Square Root C<sqrt($x)> is implemented via C<$x-E<gt>sqrt()>.
 
 =item *
 
+Two-argument arc tangent C<atan2($y, $x)> is implemented via C<$y-E<gt>atan2($x)>.
+
+=item *
+
 Numeric comparison operators C<$x == $y>, C<$x != $y>, etc. are implemented via C<$x-E<gt>numeric_cmp($y)>.
 
 =item *
@@ -293,7 +297,7 @@ String comparison operators C<$x eq $y>, C<$x ne $y>, etc. are implemented via C
 Here's a list of overloadable operations that aren't overloaded in the context of
 this module:
 
-  << >> x . & ^ | atan2 int
+  << >> x . & ^ | int
 
 =head1 CONSTRUCTORS
 
@@ -347,8 +351,8 @@ point numbers.
 
 =back
 
-Note that trailing zeros currently have no effect. (Yes, this is
-a B<BUG>!)
+Note that trailing zeros in input strings do not imply an implicit error
+magnitude; specify errors explicitly if needed.
 
 The constructor returns a new object of this class or undef if
 something went wrong.
@@ -707,7 +711,8 @@ sub _multiplication {
 
 =head2 divide
 
-Divides the object B<a> by the argument B<b>. Returns a new object B<c>.
+Divides the object B<a> by the argument B<b>. Returns a new object B<c>,
+or C<undef> if B<b> is zero or invalid.
 
 Formula: C<c = a / b>
 
@@ -758,8 +763,8 @@ sub _division {
 =head2 exponentiate
 
 Raises the object B<a> to the power of the argument B<b>. Returns a new object B<c>.
-Returns C<undef> if B<a> is negative because the error cannot be propagated in that
-case. (Can't take log of a negative value.)
+Returns C<undef> if B<a> is negative (unless B<b> is an exact integer with zero
+error) or if B<a> is zero with a negative exponent or non-zero exponent error.
 
 Also, please have a look at the error propagation formula below. Exponentiation and
 logarithms are operations that can become numerically unstable very easily.
@@ -965,7 +970,8 @@ sub cos {
 
 =head2 tan
 
-Calculates the tangent of the object B<a> and returns the result as a new object B<c>.
+Calculates the tangent of the object B<a> and returns the result as a new object B<c>,
+or C<undef> if C<cos(a) == 0>.
 
 Formula: C<c = tan(a)>
 
@@ -1290,9 +1296,9 @@ digit.
 
 =head2 number
 
-Determines the significant digit using the C<significant_digit()> method,
-rounds the number that the object C<number()> is called on represents
-to that digit and returns the rounded number.
+Determines the significant digit using C<significant_digit($mode)> (where
+C<$mode> is optional and defaults to C<$Number::WithError::ROUNDING_MODE>),
+rounds the number to that digit, and returns the rounded number.
 
 Regardless of the internal representation of the number, this returns
 an unblessed string / an unblessed floating point number.
@@ -1331,9 +1337,10 @@ sub raw_number {
 
 =head2 round
 
-This method determines the significant digit using the C<significant_digit()>
-method. Then, it rounds the number represented by the object and all
-associated errors to that digit.
+Determines the significant digit using C<significant_digit($mode)> (where
+C<$mode> is optional and defaults to C<$Number::WithError::ROUNDING_MODE>),
+rounds the number and all associated errors to that digit, and returns the
+formatted string.
 
 Then, the method concatenates the number with its errors and returns the
 resulting string. In case of symmetric errors, the string C<+/-> will
@@ -1545,7 +1552,7 @@ of the returned array reference is akin to that returned by
 C<raw_error()>.
 
 Furthermore, this method rounds all errors to the significant digit as
-determined by C<significant_digit()>.
+determined by C<significant_digit($mode)> (accepting an optional C<$mode>).
 
 =cut
 
@@ -2107,27 +2114,63 @@ __END__
 B<Gaussian Error Propagation:> All binary and unary operations propagate
 uncertainties using first-order Taylor expansion assuming uncorrelated
 (zero-covariance) errors:
-C<sigma_f = sqrt( sum_i (df/dx_i * sigma_i)^2 )>. Because zero covariance is
-assumed, expressions such as C<$x - $x> or C<$x / $x> combine errors in
-quadrature rather than cancelling. See JCGM 100:2008 (GUM), Section 5.1.
+
+  sigma_f = sqrt( sum_i ( (df/dx_i) * sigma_i )^2 )
+
+All quadrature sums use scaled C<_hypot()> to avoid intermediate overflow
+and underflow. Because zero covariance is assumed, expressions such as
+C<$x - $x> or C<$x / $x> combine errors in quadrature rather than cancelling
+(use C<square()> for C<$x**2> with self-correlation). See JCGM 100:2008
+(GUM), Section 5.1.
+
+=item *
+
+B<Partial Derivatives:> For C<c = f(a, b)> or C<c = f(a)>:
+
+  a + b          df/da = 1,                 df/db = 1
+  a - b          df/da = 1,                 df/db = -1
+  a * b          df/da = b,                 df/db = a
+  a / b          df/da = 1 / b,             df/db = -a / b^2
+  a ** b         df/da = b * a^(b-1),       df/db = ln(a) * a^b
+  atan2(a, b)    df/da = b / (a^2 + b^2),   df/db = -a / (a^2 + b^2)
+  hypot(a, b)    df/da = a / r,             df/db = b / r   (r = hypot(a,b))
+  sqrt(a)        df/da = 1 / (2 * sqrt(a))
+  exp(a)         df/da = exp(a)
+  log(a)         df/da = 1 / a
+  log10(a)       df/da = 1 / (a * ln(10))
+  sin/cos/tan    df/da = cos(a), -sin(a), 1 / cos(a)^2
+  asin/acos/atan df/da = 1/sqrt(1-a^2), -1/sqrt(1-a^2), 1/(1+a^2)
+  sinh/cosh/tanh df/da = cosh(a), sinh(a), 1 / cosh(a)^2
 
 =item *
 
 B<Asymmetric Errors:> Asymmetric errors C<[upper, lower]> are propagated
-component-wise with sign-aware bound swapping when C<df/dx_i E<lt> 0>.
-Combining asymmetric errors in quadrature (split-Gaussian / dimidiated
-Gaussian approximation) is a first-order approximation; see R. Barlow,
-"Asymmetric Statistical Errors", PHYSTAT 2003 (arXiv:physics/0406120).
+component-wise with sign-aware bound swapping when C<df/dx_i E<lt> 0>
+(so a positive excursion in C<x_i> maps to the lower bound of C<f>, and
+vice versa). Combining asymmetric errors in quadrature (split-Gaussian /
+dimidiated Gaussian approximation) is a first-order approximation; see
+R. Barlow, "Asymmetric Statistical Errors", PHYSTAT 2003
+(arXiv:physics/0406120).
 
 =item *
 
-B<Rounding Conventions:> By default (C<$ROUNDING_MODE = 'default'>), errors are
-rounded to two significant digits. When C<$ROUNDING_MODE = 'pdg'> (or
-C<significant_digit('pdg')>), the Particle Data Group 3-5-4 rule is used:
-three-digit mantissas in 100..354 keep two significant digits, 355..949 keep
-one significant digit, and 950..999 round up to 1000 keeping two significant
-digits. See Particle Data Group, I<Review of Particle Physics>, Section
-"Presentation of Results".
+B<Combination and Goodness-of-Fit:> C<weighted_mean()> uses inverse-variance
+weights C<w_i = 1 / sigma_i^2> (averaging C<(upper + lower) / 2> for
+asymmetric errors), giving C<mean = sum(w_i * x_i) / sum(w_i)> and
+C<sigma = 1 / sqrt(sum(w_i))>. C<chi2()> computes
+C<sum( ((x_i - mean) / sigma_i)^2 )>, and C<z_score()> computes the signed
+pull C<(a - b) / sigma_combined> using the facing bounds for asymmetric
+errors.
+
+=item *
+
+B<Rounding Conventions:> By default (C<$ROUNDING_MODE = 'default'>), errors
+are rounded to two significant digits. When C<$ROUNDING_MODE = 'pdg'> (or
+C<significant_digit('pdg')> / C<round('pdg')>), the Particle Data Group
+3-5-4 rule is used: three-digit mantissas in 100..354 keep two significant
+digits, 355..949 keep one significant digit, and 950..999 round up to 1000
+keeping two significant digits. See Particle Data Group, I<Review of Particle
+Physics>, Section "Presentation of Results".
 
 =back
 
@@ -2140,6 +2183,9 @@ L<https://github.com/tsee/p5-Number-WithError/issues>
 For other issues, contact the author.
 
 =head1 SEE ALSO
+
+L<Number::WithError::LaTeX> provides LaTeX formatting for C<Number::WithError>
+objects.
 
 You may use L<Math::BigFloat> with this module. Also, it should be possible to
 use L<Math::Symbolic> to calculate larger formulas. Just assign a

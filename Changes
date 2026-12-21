@@ -40,6 +40,8 @@ Revision history for Perl extension Number::WithError.
     error(), and add round_shared_exponent() for shared-exponent output.
   - Add square(), atan2() (method and overloaded), hypot(), interval(),
     weighted_mean(), chi2(), and reduced_chi2().
+  - Review and expand POD documentation and ALGORITHMS AND REFERENCES math
+    reference section, and regenerate README.
 
 1.02  Sun Dec 20 2026
   - Drop unnecessary legacy dependencies.
