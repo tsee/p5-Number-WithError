@@ -38,7 +38,7 @@ sub numeq {
 }
 
 sub check_unary {
-    my ($res, $exp_num, $o1, $err_calc, $unstable, $label) = @_;
+    my ($res, $exp_num, $o1, $err_calc, $unstable, $label, $flip) = @_;
     ok( defined($res), "$label: defined" ) or return;
     isa_ok( $res, 'Number::WithError', $label );
     ok( numeq($res->{num}, $exp_num, $unstable), "$label: numeric value ($res->{num} vs $exp_num)" );
@@ -52,7 +52,8 @@ sub check_unary {
         if (ref($e1) eq 'ARRAY') {
             is( ref($eres), 'ARRAY', "$label: err[$i] is arrayref" ) or next;
             for my $side (0, 1) {
-                my $exp_e = $err_calc->($e1->[$side] || 0, $o1->{num});
+                my $v1 = $e1->[$flip ? 1 - $side : $side] || 0;
+                my $exp_e = $err_calc->($v1, $o1->{num});
                 ok( numeq($eres->[$side] || 0, $exp_e, $unstable), "$label: err[$i][$side]" );
             }
         }
@@ -127,7 +128,7 @@ my $err_abs  = sub { $_[0] };
     check_unary($mixed->sqrt(), sqrt(1.2), $mixed, $err_sqrt, 0, 'mixed shapes sqrt');
     check_unary($mixed->log(),  log(1.2),  $mixed, $err_log,  1, 'mixed shapes log');
     check_unary($mixed->sin(),  sin(1.2),  $mixed, $err_sin,  0, 'mixed shapes sin');
-    check_unary($mixed->cos(),  cos(1.2),  $mixed, $err_cos,  0, 'mixed shapes cos');
+    check_unary($mixed->cos(),  cos(1.2),  $mixed, $err_cos,  0, 'mixed shapes cos', 1);
     check_unary($mixed->tan(),  sin(1.2)/cos(1.2), $mixed, $err_tan, 1, 'mixed shapes tan');
     check_unary($mixed->abs(),  1.2,       $mixed, $err_abs,  0, 'mixed shapes abs');
 }
@@ -182,16 +183,16 @@ for my $trial (1 .. 30) {
     check_unary($pos->log(),  log($pos->{num}),  $pos, $err_log,  1, "rand[$trial] log()");
     check_unary(log($pos),    log($pos->{num}),  $pos, $err_log,  1, "rand[$trial] overload log");
 
-    check_unary($any->sin(),  sin($any->{num}),  $any, $err_sin,  0, "rand[$trial] sin()");
-    check_unary(sin($any),    sin($any->{num}),  $any, $err_sin,  0, "rand[$trial] overload sin");
+    check_unary($any->sin(),  sin($any->{num}),  $any, $err_sin,  0, "rand[$trial] sin()", cos($any->{num}) < 0);
+    check_unary(sin($any),    sin($any->{num}),  $any, $err_sin,  0, "rand[$trial] overload sin", cos($any->{num}) < 0);
 
-    check_unary($any->cos(),  cos($any->{num}),  $any, $err_cos,  0, "rand[$trial] cos()");
-    check_unary(cos($any),    cos($any->{num}),  $any, $err_cos,  0, "rand[$trial] overload cos");
+    check_unary($any->cos(),  cos($any->{num}),  $any, $err_cos,  0, "rand[$trial] cos()", sin($any->{num}) > 0);
+    check_unary(cos($any),    cos($any->{num}),  $any, $err_cos,  0, "rand[$trial] overload cos", sin($any->{num}) > 0);
 
     check_unary($ang->tan(),  sin($ang->{num}) / cos($ang->{num}), $ang, $err_tan, 1, "rand[$trial] tan()");
 
-    check_unary($any->abs(),  abs($any->{num}),  $any, $err_abs,  0, "rand[$trial] abs()");
-    check_unary(abs($any),    abs($any->{num}),  $any, $err_abs,  0, "rand[$trial] overload abs");
+    check_unary($any->abs(),  abs($any->{num}),  $any, $err_abs,  0, "rand[$trial] abs()", $any->{num} < 0);
+    check_unary(abs($any),    abs($any->{num}),  $any, $err_abs,  0, "rand[$trial] overload abs", $any->{num} < 0);
 }
 
 # 6. Math::BigFloat (witherror_big) functions
@@ -220,7 +221,7 @@ for my $trial (1 .. 30) {
 
     my $bm = witherror_big('1.2', ['0.05', '0.1'], '0.02');
     check_unary($bm->sin(), sin(1.2), $bm, $err_sin, 0, 'big asym+multi sin()');
-    check_unary($bm->cos(), cos(1.2), $bm, $err_cos, 0, 'big asym+multi cos()');
+    check_unary($bm->cos(), cos(1.2), $bm, $err_cos, 0, 'big asym+multi cos()', 1);
 }
 
 # 7. Chained function expressions
@@ -253,6 +254,17 @@ for my $trial (1 .. 30) {
 
     ok( !defined($ze->sqrt()), 'sqrt(0 +/- 0.1) -> undef' );
     ok( !defined(sqrt($ze)),   'overload sqrt(0 +/- 0.1) -> undef' );
+}
+
+# 9. Sign-aware asymmetric error propagation in unary functions
+{
+    my $neg_abs = witherror(-5, [0.2, 0.1])->abs();
+    is( $neg_abs->{num}, 5, 'abs(-5 +0.2 -0.1) value' );
+    is_deeply( $neg_abs->{errors}[0], [0.1, 0.2], 'abs(-5 +0.2 -0.1) swaps bounds to +0.1 -0.2' );
+
+    my $cos_dec = witherror(PI / 2, [0.2, 0.1])->cos();
+    ok( numeq($cos_dec->{errors}[0][0], 0.1, 0), 'cos(pi/2) upper bound uses lower input error' );
+    ok( numeq($cos_dec->{errors}[0][1], 0.2, 0), 'cos(pi/2) lower bound uses upper input error' );
 }
 
 done_testing();

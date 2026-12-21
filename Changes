@@ -25,6 +25,8 @@ Revision history for Perl extension Number::WithError.
     on domain errors or division by zero.
   - Update bugtracker URL to GitHub, align minimum Perl to 5.008, remove
     unused locals, and fix POD typos.
+  - Use overflow/underflow-safe _hypot() quadrature, improve division
+    stability, and swap asymmetric error bounds on negative derivatives.
 
 1.02  Sun Dec 20 2026
   - Drop unnecessary legacy dependencies.

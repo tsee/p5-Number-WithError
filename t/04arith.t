@@ -37,7 +37,7 @@ sub numeq {
 }
 
 sub check_result {
-    my ($res, $exp_num, $o1, $o2, $err_calc, $unstable, $label) = @_;
+    my ($res, $exp_num, $o1, $o2, $err_calc, $unstable, $label, $flip1, $flip2) = @_;
     ok( defined($res), "$label: defined" ) or return;
     isa_ok( $res, 'Number::WithError', $label );
     ok( numeq($res->{num}, $exp_num, $unstable), "$label: numeric value ($res->{num} vs $exp_num)" );
@@ -52,24 +52,12 @@ sub check_result {
         my $e2   = $o2->{errors}[$i];
         my $eres = $res->{errors}[$i];
 
-        if (ref($e1) eq 'ARRAY' && ref($e2) eq 'ARRAY') {
+        if (ref($e1) eq 'ARRAY' || ref($e2) eq 'ARRAY') {
             is( ref($eres), 'ARRAY', "$label: err[$i] is arrayref" ) or next;
             for my $side (0, 1) {
-                my $exp_e = $err_calc->($e1->[$side] || 0, $e2->[$side] || 0, $o1->{num}, $o2->{num});
-                ok( numeq($eres->[$side] || 0, $exp_e, $unstable), "$label: err[$i][$side]" );
-            }
-        }
-        elsif (ref($e1) eq 'ARRAY') {
-            is( ref($eres), 'ARRAY', "$label: err[$i] is arrayref" ) or next;
-            for my $side (0, 1) {
-                my $exp_e = $err_calc->($e1->[$side] || 0, $e2 || 0, $o1->{num}, $o2->{num});
-                ok( numeq($eres->[$side] || 0, $exp_e, $unstable), "$label: err[$i][$side]" );
-            }
-        }
-        elsif (ref($e2) eq 'ARRAY') {
-            is( ref($eres), 'ARRAY', "$label: err[$i] is arrayref" ) or next;
-            for my $side (0, 1) {
-                my $exp_e = $err_calc->($e1 || 0, $e2->[$side] || 0, $o1->{num}, $o2->{num});
+                my $v1 = ref($e1) eq 'ARRAY' ? ($e1->[$flip1 ? 1 - $side : $side] || 0) : ($e1 || 0);
+                my $v2 = ref($e2) eq 'ARRAY' ? ($e2->[$flip2 ? 1 - $side : $side] || 0) : ($e2 || 0);
+                my $exp_e = $err_calc->($v1, $v2, $o1->{num}, $o2->{num});
                 ok( numeq($eres->[$side] || 0, $exp_e, $unstable), "$label: err[$i][$side]" );
             }
         }
@@ -184,7 +172,7 @@ my $err_pow = sub { sqrt(($_[3]*$_[2]**($_[3]-1)*$_[0])**2 + (log($_[2])*$_[2]**
     check_result($sym_multi + $asym, 6, $sym_multi, $asym, $err_add, 0, 'mixed shapes l1 > l2 (+)');
     check_result($asym + $sym_multi, 6, $asym, $sym_multi, $err_add, 0, 'mixed shapes l1 < l2 (+)');
     check_result($sym_multi * $asym, 8, $sym_multi, $asym, $err_mul, 0, 'mixed shapes l1 > l2 (*)');
-    check_result($asym / $sym_multi, 0.5, $asym, $sym_multi, $err_div, 0, 'mixed shapes l1 < l2 (/)');
+    check_result($asym / $sym_multi, 0.5, $asym, $sym_multi, $err_div, 0, 'mixed shapes l1 < l2 (/)', 0, 1);
 }
 
 # 4. Negative base in exponentiation returns undef
@@ -282,24 +270,24 @@ for my $trial (1 .. 30) {
     check_result($o1 + $o2,          $o1->{num} + $o2->{num}, $o1, $o2, $err_add, 0, "rand[$trial] +");
     check_result($s + $o1,           $s + $o1->{num}, witherror($s), $o1, $err_add, 0, "rand[$trial] scalar +");
 
-    check_result($o1->subtract($o2), $o1->{num} - $o2->{num}, $o1, $o2, $err_sub, 0, "rand[$trial] subtract()");
-    check_result($o1 - $o2,          $o1->{num} - $o2->{num}, $o1, $o2, $err_sub, 0, "rand[$trial] -");
-    check_result($s - $o1,           $s - $o1->{num}, witherror($s), $o1, $err_sub, 0, "rand[$trial] scalar -");
+    check_result($o1->subtract($o2), $o1->{num} - $o2->{num}, $o1, $o2, $err_sub, 0, "rand[$trial] subtract()", 0, 1);
+    check_result($o1 - $o2,          $o1->{num} - $o2->{num}, $o1, $o2, $err_sub, 0, "rand[$trial] -", 0, 1);
+    check_result($s - $o1,           $s - $o1->{num}, witherror($s), $o1, $err_sub, 0, "rand[$trial] scalar -", 0, 1);
 
-    check_result($o1->multiply($o2), $o1->{num} * $o2->{num}, $o1, $o2, $err_mul, 0, "rand[$trial] multiply()");
-    check_result($o1 * $o2,          $o1->{num} * $o2->{num}, $o1, $o2, $err_mul, 0, "rand[$trial] *");
-    check_result($s * $o1,           $s * $o1->{num}, witherror($s), $o1, $err_mul, 0, "rand[$trial] scalar *");
+    check_result($o1->multiply($o2), $o1->{num} * $o2->{num}, $o1, $o2, $err_mul, 0, "rand[$trial] multiply()", $o2->{num} < 0, $o1->{num} < 0);
+    check_result($o1 * $o2,          $o1->{num} * $o2->{num}, $o1, $o2, $err_mul, 0, "rand[$trial] *", $o2->{num} < 0, $o1->{num} < 0);
+    check_result($s * $o1,           $s * $o1->{num}, witherror($s), $o1, $err_mul, 0, "rand[$trial] scalar *", $o1->{num} < 0, $s < 0);
 
-    check_result($o1->divide($o2),   $o1->{num} / $o2->{num}, $o1, $o2, $err_div, 0, "rand[$trial] divide()");
-    check_result($o1 / $o2,          $o1->{num} / $o2->{num}, $o1, $o2, $err_div, 0, "rand[$trial] /");
-    check_result($s / $o1,           $s / $o1->{num}, witherror($s), $o1, $err_div, 0, "rand[$trial] scalar /");
+    check_result($o1->divide($o2),   $o1->{num} / $o2->{num}, $o1, $o2, $err_div, 0, "rand[$trial] divide()", $o2->{num} < 0, $o1->{num} > 0);
+    check_result($o1 / $o2,          $o1->{num} / $o2->{num}, $o1, $o2, $err_div, 0, "rand[$trial] /", $o2->{num} < 0, $o1->{num} > 0);
+    check_result($s / $o1,           $s / $o1->{num}, witherror($s), $o1, $err_div, 0, "rand[$trial] scalar /", $o1->{num} < 0, $s > 0);
 
     my $p1 = gen_obj(0.2, 10, 5);
     my $p2 = gen_obj(0.1, 4,  5);
     my $ps = 0.2 + rand(4);
-    check_result($p1->exponentiate($p2), $p1->{num} ** $p2->{num}, $p1, $p2, $err_pow, 1, "rand[$trial] exponentiate()");
-    check_result($p1 ** $p2,             $p1->{num} ** $p2->{num}, $p1, $p2, $err_pow, 1, "rand[$trial] **");
-    check_result($ps ** $p1,             $ps ** $p1->{num}, witherror($ps), $p1, $err_pow, 1, "rand[$trial] scalar **");
+    check_result($p1->exponentiate($p2), $p1->{num} ** $p2->{num}, $p1, $p2, $err_pow, 1, "rand[$trial] exponentiate()", $p2->{num} < 0, $p1->{num} < 1);
+    check_result($p1 ** $p2,             $p1->{num} ** $p2->{num}, $p1, $p2, $err_pow, 1, "rand[$trial] **", $p2->{num} < 0, $p1->{num} < 1);
+    check_result($ps ** $p1,             $ps ** $p1->{num}, witherror($ps), $p1, $err_pow, 1, "rand[$trial] scalar **", $p1->{num} < 0, $ps < 1);
 }
 
 # 7. Math::BigFloat (witherror_big) arithmetic
@@ -412,6 +400,34 @@ for my $trial (1 .. 30) {
     my $zz = $z_zero ** 0.5;
     isa_ok($zz, 'Number::WithError', '0(+/-0) ** 0.5');
     is( $zz->{num}, 0, '0 ** 0.5 value is 0' );
+}
+
+# 11. Sign-aware asymmetric error propagation and overflow/underflow-safe quadrature
+{
+    my $a = witherror(10, [2, 1]);
+    my $neg_a = -$a;
+    is( $neg_a->{num}, -10, '-(10 +2 -1) value' );
+    is_deeply( $neg_a->{errors}[0], [1, 2], '-(10 +2 -1) swaps asymmetric bounds to +1 -2' );
+
+    my $b = witherror(5, [3, 0.5]);
+    my $diff = $a - $b;
+    is( $diff->{num}, 5, '(10 +2 -1) - (5 +3 -0.5) value' );
+    ok( numeq($diff->{errors}[0][0], sqrt(2**2 + 0.5**2), 0), 'diff upper uses a_upper and b_lower' );
+    ok( numeq($diff->{errors}[0][1], sqrt(1**2 + 3**2),   0), 'diff lower uses a_lower and b_upper' );
+
+    my $huge1 = witherror(1e200, 3e199);
+    my $huge2 = witherror(1e200, 4e199);
+    my $hsum  = $huge1 + $huge2;
+    ok( numeq($hsum->{errors}[0] / 1e199, 5, 0), 'hypot prevents overflow at 1e200' );
+
+    my $tiny1 = witherror(1e-200, 3e-201);
+    my $tiny2 = witherror(1e-200, 4e-201);
+    my $tsum  = $tiny1 + $tiny2;
+    ok( numeq($tsum->{errors}[0] / 1e-201, 5, 0), 'hypot prevents underflow at 1e-200' );
+
+    my $hdiv = witherror(2e200, 1e199) / witherror(1e200, 1e199);
+    ok( numeq($hdiv->{num}, 2, 0), 'division by 1e200 value' );
+    ok( numeq($hdiv->{errors}[0], sqrt(0.1**2 + 0.2**2), 0), 'division by 1e200 avoids n2^2 overflow' );
 }
 
 done_testing();

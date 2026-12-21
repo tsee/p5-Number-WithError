@@ -51,6 +51,72 @@ sub _has_nonzero_err {
     return 0;
 }
 
+sub _hypot {
+    my ($x, $y) = @_;
+    my $ax = CORE::abs($x);
+    my $ay = CORE::abs($y);
+    return $ay if $ax == 0;
+    return $ax if $ay == 0;
+    if ($ax < $ay) {
+        my $r = $ax / $ay;
+        return $ay * CORE::sqrt(1 + $r * $r);
+    }
+    my $r = $ay / $ax;
+    return $ax * CORE::sqrt(1 + $r * $r);
+}
+
+sub _prop_bin {
+    my ($e1, $e2, $d1, $d2) = @_;
+    my $ad1   = CORE::abs($d1);
+    my $ad2   = CORE::abs($d2);
+    my $flip1 = $d1 < 0 ? 1 : 0;
+    my $flip2 = $d2 < 0 ? 1 : 0;
+
+    my $l1   = $#$e1;
+    my $l2   = $#$e2;
+    my $len  = $l1 > $l2 ? $l1 : $l2;
+    my $errs = [];
+
+    foreach my $i (0 .. $len) {
+        my $le1  = defined($e1->[$i]) ? $e1->[$i] : 0;
+        my $le2  = defined($e2->[$i]) ? $e2->[$i] : 0;
+        my $ary1 = _ARRAY0($le1);
+        my $ary2 = _ARRAY0($le2);
+
+        if (!$ary1 && !$ary2) {
+            push @$errs, _hypot($ad1 * $le1, $ad2 * $le2);
+        }
+        else {
+            my ($u1, $lo1) = $ary1
+                ? ($flip1 ? ($le1->[1], $le1->[0]) : ($le1->[0], $le1->[1]))
+                : ($le1, $le1);
+            my ($u2, $lo2) = $ary2
+                ? ($flip2 ? ($le2->[1], $le2->[0]) : ($le2->[0], $le2->[1]))
+                : ($le2, $le2);
+            push @$errs, [ _hypot($ad1 * $u1, $ad2 * $u2), _hypot($ad1 * $lo1, $ad2 * $lo2) ];
+        }
+    }
+    return $errs;
+}
+
+sub _prop_unary {
+    my ($e1, $d1) = @_;
+    my $ad1  = CORE::abs($d1);
+    my $flip = $d1 < 0 ? 1 : 0;
+    my $errs = [];
+    foreach my $le1 (@$e1) {
+        my $v = defined($le1) ? $le1 : 0;
+        if (_ARRAY0($v)) {
+            my ($u, $l) = $flip ? ($v->[1], $v->[0]) : ($v->[0], $v->[1]);
+            push @$errs, [ $ad1 * $u, $ad1 * $l ];
+        }
+        else {
+            push @$errs, $ad1 * $v;
+        }
+    }
+    return $errs;
+}
+
 =head1 NAME
 
 Number::WithError - Numbers with error propagation and scientific rounding
@@ -493,39 +559,10 @@ sub _addition {
   my $n1 = $o1->{num};
   my $n2 = $o2->{num};
 
-  my $errs = [];
-  my $res = {errors => $errs};
-
+  my $res = {};
   $res->{num} = $n1 + $n2;
-
-  my $l1 = $#$e1;
-  my $l2 = $#$e2;
-  my $len = $l1 > $l2 ? $l1 : $l2;
-
-  foreach (0..$len) {
-    my $le1 = $e1->[$_] || 0;
-    my $le2 = $e2->[$_] || 0;
-    my $ary1 = _ARRAY0 $le1;
-    my $ary2 = _ARRAY0 $le2;
-
-    if (!$ary1 and !$ary2) {
-      push @$errs, CORE::sqrt($le1**2 + $le2**2);
-    }
-    elsif ($ary1) {
-      if ($ary2) {
-        # both
-        push @$errs, [ CORE::sqrt($le1->[0]**2 + $le2->[0]**2), CORE::sqrt($le1->[1]**2 + $le2->[1]**2) ];
-      }
-      else {
-        # 1 not 2
-        push @$errs, [ CORE::sqrt($le1->[0]**2 + $le2**2), CORE::sqrt($le1->[1]**2 + $le2**2) ];
-      }
-    }
-    else {
-      # $ary2 not 1
-      push @$errs, [ CORE::sqrt($le1**2 + $le2->[0]**2), CORE::sqrt($le1**2 + $le2->[1]**2) ];
-    }
-  }
+  my $errs = _prop_bin($e1, $e2, 1, 1);
+  $res->{errors} = $errs;
 
   if (not defined $switch) {
     $o1->{errors} = $errs;
@@ -565,43 +602,15 @@ sub _subtraction {
   my $n1 = $o1->{num};
   my $n2 = $o2->{num};
 
-  my $errs = [];
-  my $res = {errors => $errs};
+  my $res = {};
 
   if ($switch) {
     ($n1, $n2) = ($n2, $n1);
     ($e1, $e2) = ($e2, $e1);
   }
   $res->{num} = $n1 - $n2;
-
-  my $l1 = $#$e1;
-  my $l2 = $#$e2;
-  my $len = $l1 > $l2 ? $l1 : $l2;
-
-  foreach (0..$len) {
-    my $le1 = $e1->[$_] || 0;
-    my $le2 = $e2->[$_] || 0;
-    my $ary1 = _ARRAY0 $le1;
-    my $ary2 = _ARRAY0 $le2;
-
-    if (!$ary1 and !$ary2) {
-      push @$errs, CORE::sqrt($le1**2 + $le2**2);
-    }
-    elsif ($ary1) {
-      if ($ary2) {
-        # both
-        push @$errs, [ CORE::sqrt($le1->[0]**2 + $le2->[0]**2), CORE::sqrt($le1->[1]**2 + $le2->[1]**2) ];
-      }
-      else {
-        # 1 not 2
-        push @$errs, [ CORE::sqrt($le1->[0]**2 + $le2**2), CORE::sqrt($le1->[1]**2 + $le2**2) ];
-      }
-    }
-    else {
-      # $ary2 not 1
-      push @$errs, [ CORE::sqrt($le1**2 + $le2->[0]**2), CORE::sqrt($le1**2 + $le2->[1]**2) ];
-    }
-  }
+  my $errs = _prop_bin($e1, $e2, 1, -1);
+  $res->{errors} = $errs;
 
   if (not defined $switch) {
     $o1->{errors} = $errs;
@@ -640,39 +649,10 @@ sub _multiplication {
   my $n1 = $o1->{num};
   my $n2 = $o2->{num};
 
-  my $errs = [];
-  my $res = {errors => $errs};
-
+  my $res = {};
   $res->{num} = $n1 * $n2;
-
-  my $l1 = $#$e1;
-  my $l2 = $#$e2;
-  my $len = $l1 > $l2 ? $l1 : $l2;
-
-  foreach (0..$len) {
-    my $le1 = $e1->[$_] || 0;
-    my $le2 = $e2->[$_] || 0;
-    my $ary1 = _ARRAY0 $le1;
-    my $ary2 = _ARRAY0 $le2;
-
-    if (!$ary1 and !$ary2) {
-      push @$errs, CORE::sqrt( ($n2*$le1)**2 + ($n1*$le2)**2 );
-    }
-    elsif ($ary1) {
-      if ($ary2) {
-        # both
-        push @$errs, [ CORE::sqrt( ($n2*$le1->[0])**2 + ($n1*$le2->[0])**2), CORE::sqrt( ($n2*$le1->[1])**2 + ($n1*$le2->[1])**2) ];
-      }
-      else {
-        # 1 not 2
-        push @$errs, [ CORE::sqrt( ($n2*$le1->[0])**2 + ($n1*$le2)**2), CORE::sqrt( ($n2*$le1->[1])**2 + ($n1*$le2)**2) ];
-      }
-    }
-    else {
-      # $ary2 not 1
-      push @$errs, [ CORE::sqrt( ($n2*$le1)**2 + ($n1*$le2->[0])**2), CORE::sqrt( ($n2*$le1)**2 + ($n1*$le2->[1])**2) ];
-    }
-  }
+  my $errs = _prop_bin($e1, $e2, $n2, $n1);
+  $res->{errors} = $errs;
 
   if (not defined $switch) {
     $o1->{errors} = $errs;
@@ -711,8 +691,7 @@ sub _division {
   my $n1 = $o1->{num};
   my $n2 = $o2->{num};
 
-  my $errs = [];
-  my $res = {errors => $errs};
+  my $res = {};
 
   if ($switch) {
     ($n1, $n2) = ($n2, $n1);
@@ -720,35 +699,8 @@ sub _division {
   }
 
   $res->{num} = $n1 / $n2;
-
-  my $l1 = $#$e1;
-  my $l2 = $#$e2;
-  my $len = $l1 > $l2 ? $l1 : $l2;
-
-  foreach (0..$len) {
-    my $le1 = $e1->[$_] || 0;
-    my $le2 = $e2->[$_] || 0;
-    my $ary1 = _ARRAY0 $le1;
-    my $ary2 = _ARRAY0 $le2;
-
-    if (!$ary1 and !$ary2) {
-      push @$errs, CORE::sqrt( ($le1/$n2)**2 + ($le2*$n1/$n2**2)**2 );
-    }
-    elsif ($ary1) {
-      if ($ary2) {
-        # both
-        push @$errs, [ CORE::sqrt( ($le1->[0]/$n2)**2 + ($le2->[0]*$n1/$n2**2)**2), CORE::sqrt( ($le1->[1]/$n2)**2 + ($le2->[1]*$n1/$n2**2)**2) ];
-      }
-      else {
-        # 1 not 2
-        push @$errs, [ CORE::sqrt( ($le1->[0]/$n2)**2 + ($le2*$n1/$n2**2)**2), CORE::sqrt( ($le1->[1]/$n2)**2 + ($le2*$n1/$n2**2)**2) ];
-      }
-    }
-    else {
-      # $ary2 not 1
-      push @$errs, [ CORE::sqrt( ($le1/$n2)**2 + ($le2->[0]*$n1/$n2**2)**2), CORE::sqrt( ($le1/$n2)**2 + ($le2->[1]*$n1/$n2**2)**2) ];
-    }
-  }
+  my $errs = _prop_bin($e1, $e2, 1 / $n2, -$res->{num} / $n2);
+  $res->{errors} = $errs;
 
   if (not defined $switch) {
     $o1->{errors} = $errs;
@@ -809,10 +761,6 @@ sub _exponentiation {
 
   $res->{num} = $n1 ** $n2;
 
-  my $l1 = $#$e1;
-  my $l2 = $#$e2;
-  my $len = $l1 > $l2 ? $l1 : $l2;
-
   my ($sh1, $sh2);
   if ($n1 == 0) {
     $sh1 = ($n2 == 1) ? 1 : 0;
@@ -823,30 +771,8 @@ sub _exponentiation {
     $sh2 = CORE::log($n1)*$n1**$n2;
   }
 
-  foreach (0..$len) {
-    my $le1 = $e1->[$_] || 0;
-    my $le2 = $e2->[$_] || 0;
-    my $ary1 = _ARRAY0 $le1;
-    my $ary2 = _ARRAY0 $le2;
-
-    if (!$ary1 and !$ary2) {
-      push @$errs, CORE::sqrt( ($sh1*$le1)**2 + ($sh2*$le2)**2 );
-    }
-    elsif ($ary1) {
-      if ($ary2) {
-        # both
-        push @$errs, [ CORE::sqrt( ($sh1*$le1->[0])**2 + ($sh2*$le2->[0])**2), CORE::sqrt( ($sh1*$le1->[1])**2 + ($sh2*$le2->[1])**2) ];
-      }
-      else {
-        # 1 not 2
-        push @$errs, [ CORE::sqrt( ($sh1*$le1->[0])**2 + ($sh2*$le2)**2), CORE::sqrt( ($sh1*$le1->[1])**2 + ($sh2*$le2)**2) ];
-      }
-    }
-    else {
-      # $ary2 not 1
-      push @$errs, [ CORE::sqrt( ($sh1*$le1)**2 + ($sh2*$le2->[0])**2), CORE::sqrt( ($sh1*$le1)**2 + ($sh2*$le2->[1])**2) ];
-    }
-  }
+  $errs = _prop_bin($e1, $e2, $sh1, $sh2);
+  $res->{errors} = $errs;
 
   if (not defined $switch) {
     $o1->{errors} = $errs;
@@ -891,24 +817,7 @@ sub sqrt {
   my $res = {errors => $errs};
 
   $res->{num} = CORE::sqrt($n1);
-
-  my $len = $#$e1;
-  my $sh1 = 2 * $res->{num};
-
-  foreach (0..$len) {
-    my $le1 = $e1->[$_] || 0;
-    my $ary1 = _ARRAY0 $le1;
-
-    if ($n1 == 0) {
-      push @$errs, $ary1 ? [0, 0] : 0;
-    }
-    elsif (!$ary1) {
-      push @$errs, CORE::abs($le1 / $sh1);
-    }
-    else {
-      push @$errs, [ CORE::abs($le1->[0] / $sh1), CORE::abs($le1->[1] / $sh1) ];
-    }
-  }
+  $res->{errors} = ($n1 == 0) ? _prop_unary($e1, 0) : _prop_unary($e1, 1 / (2 * $res->{num}));
 
   bless $res => ref($o1);
   return $res;
@@ -938,20 +847,7 @@ sub log {
   my $res = {errors => $errs};
 
   $res->{num} = CORE::log($n1);
-
-  my $len = $#$e1;
-
-  foreach (0..$len) {
-    my $le1 = $e1->[$_] || 0;
-    my $ary1 = _ARRAY0 $le1;
-
-    if (!$ary1) {
-      push @$errs, CORE::abs($le1 / $n1);
-    }
-    else {
-      push @$errs, [ CORE::abs($le1->[0] / $n1), CORE::abs($le1->[1] / $n1) ];
-    }
-  }
+  $res->{errors} = _prop_unary($e1, 1 / $n1);
 
   bless $res => ref($o1);
   return $res;
@@ -979,21 +875,7 @@ sub sin {
   my $res = {errors => $errs};
 
   $res->{num} = CORE::sin($n1);
-
-  my $sh1 = CORE::cos($n1);
-  my $len = $#$e1;
-
-  foreach (0..$len) {
-    my $le1 = $e1->[$_] || 0;
-    my $ary1 = _ARRAY0 $le1;
-
-    if (!$ary1) {
-      push @$errs, CORE::abs($sh1 * $le1);
-    }
-    else {
-      push @$errs, [ CORE::abs($sh1 * $le1->[0]), CORE::abs($sh1 * $le1->[1]) ];
-    }
-  }
+  $res->{errors} = _prop_unary($e1, CORE::cos($n1));
 
   bless $res => ref($o1);
   return $res;
@@ -1021,21 +903,7 @@ sub cos {
   my $res = {errors => $errs};
 
   $res->{num} = CORE::cos($n1);
-
-  my $sh1 = CORE::sin($n1);
-  my $len = $#$e1;
-
-  foreach (0..$len) {
-    my $le1 = $e1->[$_] || 0;
-    my $ary1 = _ARRAY0 $le1;
-
-    if (!$ary1) {
-      push @$errs, CORE::abs($sh1 * $le1);
-    }
-    else {
-      push @$errs, [ CORE::abs($sh1 * $le1->[0]), CORE::abs($sh1 * $le1->[1]) ];
-    }
-  }
+  $res->{errors} = _prop_unary($e1, -CORE::sin($n1));
 
   bless $res => ref($o1);
   return $res;
@@ -1066,21 +934,7 @@ sub tan {
   my $res = {errors => $errs};
 
   $res->{num} = _my_tan($n1);
-
-  my $sh1 = 1 / CORE::cos($n1)**2;
-  my $len = $#$e1;
-
-  foreach (0..$len) {
-    my $le1 = $e1->[$_] || 0;
-    my $ary1 = _ARRAY0 $le1;
-
-    if (!$ary1) {
-      push @$errs, CORE::abs($le1 * $sh1);
-    }
-    else {
-      push @$errs, [ CORE::abs($le1->[0] * $sh1), CORE::abs($le1->[1] * $sh1) ];
-    }
-  }
+  $res->{errors} = _prop_unary($e1, 1 / (CORE::cos($n1)**2));
 
   bless $res => ref($o1);
   return $res;
@@ -1101,7 +955,10 @@ sub abs {
   my $self = shift;
 
   my $new = $self->new();
-  $new->{num} = CORE::abs($new->{num});
+  if ($new->{num} < 0) {
+    $new->{num} = CORE::abs($new->{num});
+    $new->{errors} = _prop_unary($new->{errors}, -1);
+  }
   return $new;
 }
 
