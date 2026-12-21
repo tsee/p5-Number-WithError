@@ -42,6 +42,7 @@ Revision history for Perl extension Number::WithError.
     weighted_mean(), chi2(), and reduced_chi2().
   - Review and expand POD documentation and ALGORITHMS AND REFERENCES math
     reference section, and regenerate README.
+  - Upgrade actions/cache to v5 in CI and add xt/changes.t release check.
 
 1.02  Sun Dec 20 2026
   - Drop unnecessary legacy dependencies.

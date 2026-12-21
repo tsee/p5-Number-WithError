@@ -48,3 +48,4 @@
 ^cpanfile$
 ^\.github/
 ^author_scripts/
+^xt/
