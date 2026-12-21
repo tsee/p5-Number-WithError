@@ -1,6 +1,6 @@
 package Number::WithError;
 
-use 5.006;
+use 5.008;
 use strict;
 use warnings;
 use Math::BigFloat;
@@ -83,9 +83,9 @@ Number::WithError - Numbers with error propagation and scientific rounding
   $num = witherror('0.00032678', ['2.5e-5', '3e-5'], 5e-6);
   # can deal with any number of errors, even with asymmetric errors
   print $num . "\n";
-  # prints '3.268e-04 + 2.5e-05 - 3.00e-05 +/- 5.0e-06'
-  # Note: It may be annyoing that they don't all have the same
-  # exponent, but they *do* all have the sam significant digit!
+  # prints '3.268e-04 + 2.50e-05 - 3.00e-05 +/- 5.0e-06'
+  # Note: It may be annoying that they don't all have the same
+  # exponent, but they *do* all have the same significant digit!
 
 =head1 DESCRIPTION
 
@@ -108,9 +108,9 @@ for which there will be more extensive tests in a future release.
 =head1 OVERLOADED INTERFACE
 
 This module uses L<overload> to enable the use of the ordinary Perl arithmetic
-operators on objects. All overloaded operations are also availlable via
+operators on objects. All overloaded operations are also available via
 methods. Here is a list of overloaded operators and the equivalent methods.
-The assignment forms of arithmetic operators (e.g. C<+=>) are availlable
+The assignment forms of arithmetic operators (e.g. C<+=>) are available
 if their normal counterpart is overloaded.
 
 =over 2
@@ -165,7 +165,7 @@ Boolean context is implemented by the C<$x-E<gt>number()> method.
 
 =item *
 
-Unary minus C<-$x> is implemented by the C<$x-E<gt>multiply(-1)> method.
+Unary minus C<-$x> is implemented via subtraction from zero (C<0 - $x>).
 
 =item *
 
@@ -185,11 +185,11 @@ Square Root C<sqrt($x)> is implemented via C<$x-E<gt>sqrt()>.
 
 =item *
 
-Numeric comparison operators C<$x == $y>, C<$x != $y>, etc. are implemented via C<$x-$<gt>numeric_cmp($y)>.
+Numeric comparison operators C<$x == $y>, C<$x != $y>, etc. are implemented via C<$x-E<gt>numeric_cmp($y)>.
 
 =item *
 
-String comparison operators C<$x eq $y>, C<$x ne $y>, etc. are implemented via C<$x-$<gt>full_cmp($y)>. They might not do what you expect. Please read the documentation.
+String comparison operators C<$x eq $y>, C<$x ne $y>, etc. are implemented via C<$x-E<gt>full_cmp($y)>. They might not do what you expect. Please read the documentation.
 
 =back
 
@@ -774,7 +774,7 @@ logarithms are operations that can become numerically unstable very easily.
 
 Formula: C<c = a ^ b>
 
-Error Propagation: C<err-c = sqrt( b^2 * a^(b-1) * err_a^2 + ln(a)^2 * a^b * err_b^2 )>
+Error Propagation: C<err-c = sqrt( b^2 * a^(2*(b-1)) * err_a^2 + ln(a)^2 * a^(2*b) * err_b^2 )>
 
 =cut
 
@@ -892,8 +892,6 @@ sub sqrt {
 
   $res->{num} = CORE::sqrt($n1);
 
-  my $l1 = $#$e1;
-
   my $len = $#$e1;
   my $sh1 = 2 * $res->{num};
 
@@ -941,8 +939,6 @@ sub log {
 
   $res->{num} = CORE::log($n1);
 
-  my $l1 = $#$e1;
-
   my $len = $#$e1;
 
   foreach (0..$len) {
@@ -983,8 +979,6 @@ sub sin {
   my $res = {errors => $errs};
 
   $res->{num} = CORE::sin($n1);
-
-  my $l1 = $#$e1;
 
   my $sh1 = CORE::cos($n1);
   my $len = $#$e1;
@@ -1027,8 +1021,6 @@ sub cos {
   my $res = {errors => $errs};
 
   $res->{num} = CORE::cos($n1);
-
-  my $l1 = $#$e1;
 
   my $sh1 = CORE::sin($n1);
   my $len = $#$e1;
@@ -1074,8 +1066,6 @@ sub tan {
   my $res = {errors => $errs};
 
   $res->{num} = _my_tan($n1);
-
-  my $l1 = $#$e1;
 
   my $sh1 = 1 / CORE::cos($n1)**2;
   my $len = $#$e1;
@@ -1334,7 +1324,7 @@ sub error{
 =head2 raw_error
 
 Returns the internal representation of the errors of the current object.
-Note that (just like C<raw_number()>, this does not clone the data for
+Note that (just like C<raw_number()>) this does not clone the data for
 safe use without action at a distance. Instead, it directly returns the
 internal reference to the error structure.
 The structure is an array of errors. Each error may either be a
@@ -1651,9 +1641,9 @@ __END__
 
 =head1 SUPPORT
 
-Bugs should be reported via the CPAN bug tracker at
+Bugs should be reported via the GitHub issue tracker at
 
-L<http://rt.cpan.org/NoAuth/ReportBug.html?Queue=Number-WithError>
+L<https://github.com/tsee/p5-Number-WithError/issues>
 
 For other issues, contact the author.
 

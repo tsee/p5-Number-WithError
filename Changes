@@ -23,6 +23,8 @@ Revision history for Perl extension Number::WithError.
     consistently and preserve antisymmetry.
   - Handle 0 safely in log(), sqrt(), and exponentiate() instead of dying
     on domain errors or division by zero.
+  - Update bugtracker URL to GitHub, align minimum Perl to 5.008, remove
+    unused locals, and fix POD typos.
 
 1.02  Sun Dec 20 2026
   - Drop unnecessary legacy dependencies.

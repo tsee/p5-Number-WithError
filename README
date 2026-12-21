@@ -29,9 +29,9 @@ SYNOPSIS
       $num = witherror('0.00032678', ['2.5e-5', '3e-5'], 5e-6);
       # can deal with any number of errors, even with asymmetric errors
       print $num . "\n";
-      # prints '3.268e-04 + 2.5e-05 - 3.00e-05 +/- 5.0e-06'
-      # Note: It may be annyoing that they don't all have the same
-      # exponent, but they *do* all have the sam significant digit!
+      # prints '3.268e-04 + 2.50e-05 - 3.00e-05 +/- 5.0e-06'
+      # Note: It may be annoying that they don't all have the same
+      # exponent, but they *do* all have the same significant digit!
 
 DESCRIPTION
     This class is a container class for numbers with a number of associated
@@ -53,9 +53,9 @@ DESCRIPTION
 OVERLOADED INTERFACE
     This module uses overload to enable the use of the ordinary Perl
     arithmetic operators on objects. All overloaded operations are also
-    availlable via methods. Here is a list of overloaded operators and the
+    available via methods. Here is a list of overloaded operators and the
     equivalent methods. The assignment forms of arithmetic operators (e.g.
-    "+=") are availlable if their normal counterpart is overloaded.
+    "+=") are available if their normal counterpart is overloaded.
 
     * Addition: "$x + $y" implemented by the "$x->add($y)" method.
 
@@ -84,7 +84,7 @@ OVERLOADED INTERFACE
 
     * Boolean context is implemented by the "$x->number()" method.
 
-    * Unary minus "-$x" is implemented by the "$x->multiply(-1)" method.
+    * Unary minus "-$x" is implemented via subtraction from zero ("0 - $x").
 
     * Logical not is implemented via a boolean context.
 
@@ -95,11 +95,11 @@ OVERLOADED INTERFACE
     * Square Root sqrt($x) is implemented via "$x->sqrt()".
 
     * Numeric comparison operators "$x == $y", "$x != $y", etc. are
-      implemented via "$x-$<gt"numeric_cmp($y)>.
+      implemented via "$x->numeric_cmp($y)".
 
     * String comparison operators "$x eq $y", "$x ne $y", etc. are
-      implemented via "$x-$<gt"full_cmp($y)>. They might not do what you
-      expect. Please read the documentation.
+      implemented via "$x->full_cmp($y)". They might not do what you expect.
+      Please read the documentation.
 
     Here's a list of overloadable operations that aren't overloaded in the
     context of this module:
@@ -230,8 +230,8 @@ ARITHMETIC METHODS
 
     Formula: "c = a ^ b"
 
-    Error Propagation: "err-c = sqrt( b^2 * a^(b-1) * err_a^2 + ln(a)^2 *
-    a^b * err_b^2 )"
+    Error Propagation: "err-c = sqrt( b^2 * a^(2*(b-1)) * err_a^2 + ln(a)^2
+    * a^(2*b) * err_b^2 )"
 
 METHODS FOR BUILTIN FUNCTIONS
     These methods calculate functions of the object and return the result as
@@ -378,7 +378,7 @@ ROUNDING, STRINGIFICATION AND OUTPUT METHODS
 
   raw_error
     Returns the internal representation of the errors of the current object.
-    Note that (just like raw_number(), this does not clone the data for safe
+    Note that (just like raw_number()) this does not clone the data for safe
     use without action at a distance. Instead, it directly returns the
     internal reference to the error structure. The structure is an array of
     errors. Each error may either be a string or floating point number or a
@@ -449,9 +449,9 @@ COMPARISON
     of the asymmetric error. (Well, yes, not very useful.)
 
 SUPPORT
-    Bugs should be reported via the CPAN bug tracker at
+    Bugs should be reported via the GitHub issue tracker at
 
-    <http://rt.cpan.org/NoAuth/ReportBug.html?Queue=Number-WithError>
+    <https://github.com/tsee/p5-Number-WithError/issues>
 
     For other issues, contact the author.
 
