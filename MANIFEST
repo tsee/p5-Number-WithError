@@ -12,3 +12,5 @@ t/04arith.t
 t/05functions.t
 t/06err.t
 t/07asarray.t
+t/08compare.t
+t/09output_and_misc.t
