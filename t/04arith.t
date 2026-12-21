@@ -370,4 +370,23 @@ for my $trial (1 .. 30) {
     ok( numeq($chain->{errors}[0], $exp_err, 0), 'chained expression error' );
 }
 
+# 9. Regression: method calls with scalar/constructor args and invalid operands
+{
+    my $x = witherror(10, 3);
+    check_result($x->add(2),             12, $x, witherror(2),       $err_add, 0, 'method add(scalar)');
+    check_result($x->subtract(2),         8, $x, witherror(2),       $err_sub, 0, 'method subtract(scalar)');
+    check_result($x->multiply(3),        30, $x, witherror(3),       $err_mul, 0, 'method multiply(scalar)');
+    check_result($x->divide(2),           5, $x, witherror(2),       $err_div, 0, 'method divide(scalar)');
+    check_result($x->exponentiate(2),   100, $x, witherror(2),       $err_pow, 1, 'method exponentiate(scalar)');
+    check_result($x->add('2 +/- 4'),     12, $x, witherror(2, 4),    $err_add, 0, 'method add(string)');
+    check_result($x->add(2, 4),          12, $x, witherror(2, 4),    $err_add, 0, 'method add(num, err)');
+
+    ok( !defined($x->add('invalid')),      'method add(invalid) -> undef' );
+    ok( !defined($x + 'invalid'),          'overload + invalid -> undef' );
+    ok( !defined('invalid' - $x),          'overload invalid - obj -> undef' );
+    ok( !defined($x * 'invalid'),          'overload * invalid -> undef' );
+    ok( !defined($x / 'invalid'),          'overload / invalid -> undef' );
+    ok( !defined($x ** 'invalid'),         'overload ** invalid -> undef' );
+}
+
 done_testing();

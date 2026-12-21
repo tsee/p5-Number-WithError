@@ -9,6 +9,8 @@ Revision history for Perl extension Number::WithError.
   - Add t/08compare.t and t/09output_and_misc.t to expand test coverage.
   - Expand edge-case coverage in t/02constructor.t, t/03round.t,
     t/04arith.t, and t/05functions.t.
+  - Fix _apply() lexical shadowing so arithmetic methods accept non-object
+    arguments, and return undef cleanly on invalid operands.
 
 1.02  Sun Dec 20 2026
   - Drop unnecessary legacy dependencies.

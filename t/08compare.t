@@ -106,6 +106,11 @@ use Number::WithError qw(:all);
     is( 5 cmp $no_err, 0, 'scalar cmp obj (no err)' );
     is( $a1 cmp 5,     1, 'obj(with err) cmp scalar' );
     is( 5 cmp $a1,    -1, 'scalar cmp obj(with err)' );
+
+    is( 'invalid' <=> $a1, undef, 'invalid <=> obj -> undef' );
+    is( 'invalid' cmp $a1, undef, 'invalid cmp obj -> undef' );
+    is( $a1 <=> 'invalid', undef, 'obj <=> invalid -> undef' );
+    is( $a1 cmp 'invalid', undef, 'obj cmp invalid -> undef' );
 }
 
 done_testing();

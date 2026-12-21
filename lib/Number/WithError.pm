@@ -398,7 +398,7 @@ sub _apply {
     $obj = shift;
   }
   else {
-    my $obj = $self->new(@_);
+    $obj = $self->new(@_);
   }
   return undef if not defined $obj;
 
@@ -442,6 +442,7 @@ sub _addition {
   my $o2 = shift;
   my $switch = shift;
   $o2 = $o1->new($o2) if not _INSTANCE($o2, 'Number::WithError');
+  return undef if not defined $o2;
 
   my $e1 = $o1->{errors};
   my $e2 = $o2->{errors};
@@ -511,6 +512,7 @@ sub _subtraction {
   my $o1 = shift;
   my $o2 = shift;
   $o2 = $o1->new($o2) if not _INSTANCE($o2, 'Number::WithError');
+  return undef if not defined $o2;
 
   my $switch = shift;
 
@@ -587,6 +589,7 @@ sub _multiplication {
   my $o2 = shift;
   my $switch = shift;
   $o2 = $o1->new($o2) if not _INSTANCE($o2, 'Number::WithError');
+  return undef if not defined $o2;
 
   my $e1 = $o1->{errors};
   my $e2 = $o2->{errors};
@@ -657,6 +660,7 @@ sub _division {
   my $o2 = shift;
   my $switch = shift;
   $o2 = $o1->new($o2) if not _INSTANCE($o2, 'Number::WithError');
+  return undef if not defined $o2;
 
   my $e1 = $o1->{errors};
   my $e2 = $o2->{errors};
@@ -737,6 +741,7 @@ sub _exponentiation {
   my $o2 = shift;
   my $switch = shift;
   $o2 = $o1->new($o2) if not _INSTANCE($o2, 'Number::WithError');
+  return undef if not defined $o2;
 
   my $e1 = $o1->{errors};
   my $e2 = $o2->{errors};
@@ -1515,6 +1520,7 @@ sub _num_eq {
   my $switch = shift;
   if ($switch) {
     $arg = Number::WithError->new($arg) if not _INSTANCE($arg, 'Number::WithError');
+    return undef if not defined $arg;
     return $arg->numeric_cmp($self);
   }
   else {
@@ -1529,6 +1535,7 @@ sub _full_eq {
   my $switch = shift;
   if ($switch) {
     $arg = Number::WithError->new($arg) if not _INSTANCE($arg, 'Number::WithError');
+    return undef if not defined $arg;
     return $arg->full_cmp($self);
   }
   else {
